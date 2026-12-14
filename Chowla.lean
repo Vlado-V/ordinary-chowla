@@ -19,7 +19,7 @@ namespace Chowla
 finite sets of distinct shifts. -/
 theorem shift_chowla (hGRH : DirichletGRH) : ShiftChowla :=
   Minimax.ordinary_of_native (Ladder.theta_of_grh hGRH.nonvanishing)
-    (Terminal.bound hGRH) Minimax.all_comparisons
+    (Terminal.terminal_estimate hGRH) Minimax.all_comparisons
     Direct.exists_source Direct.exists_native_inverse
 
 /-- The interval Gowers conclusion of Appendix A, simultaneously for every

@@ -22,7 +22,7 @@ open MarkedGraph
 
 /-- The terminal dimension induction applies simultaneously to every geometry
 in the finite family defining a native source. -/
-theorem bound (hGRH : DirichletGRH) : Minimax.TerminalBound := by
+theorem terminal_estimate (hGRH : DirichletGRH) : Minimax.TerminalBound := by
   have hb : (1000000 : ℝ) ≤ 1000000 := le_rfl
   have hd : AllDescent 1000000 := by
     refine all_descent hGRH.nonvanishing hb ?_
