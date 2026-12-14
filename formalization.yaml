@@ -27,6 +27,7 @@ classification:
 
 sources:
   - title: "Ordinary Chowla correlations of all orders"
+    authors: ["Vlado Vojdanovski"]
     type: "paper"
     relationship: "formalizes"
     location: >-
