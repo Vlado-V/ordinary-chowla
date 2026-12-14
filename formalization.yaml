@@ -35,7 +35,7 @@ sources:
       includes the equivalence of (i) and (ii) in Theorem 2 and the Gowers
       norm conclusion of the main theorem of Appendix A.
     note: >-
-      The manuscript and LaTeX source accompany the formalization.
+      The manuscript accompanies the formalization as a PDF.
       The formal proof makes the external Dirichlet GRH input explicit.
       The README describes the differences in intermediate estimates.
   - title: "The Riemann Hypothesis and Hilbert's Tenth Problem"

@@ -8,9 +8,9 @@ $$
 
 under the primitive Dirichlet GRH statement specified below. The limit runs through **all positive integer cutoffs**. Here $\lambda(n)=(-1)^{\Omega(n)}$, where $\Omega(n)$ counts prime factors with multiplicity.
 
-The [paper](paper/chowla.pdf) and its [LaTeX source](paper/chowla.tex) give the mathematical argument, with local uniformity in Appendix A. The [Challenge](Challenge.lean) states the three correlation results and two local results in Mathlib notation. The [Solution](Solution.lean) applies the proof assembled in [Chowla.lean](Chowla.lean).
+The [paper](paper/chowla.pdf) gives the mathematical argument, with local uniformity in Appendix A. The [Challenge](Challenge.lean) states the three correlation results and two local results in Mathlib notation. The [Solution](Solution.lean) applies the proof assembled in [Chowla.lean](Chowla.lean).
 
-The [literature discussion](paper/chowla.tex#L215-L236) places the result alongside the logarithmic and almost-all-scale theorems of Tao and Tao–Teräväinen. Here the average is ordinary and the limit holds through all cutoffs. Chowla’s Problem 57 also concerns higher-degree polynomials. We treat products of linear factors.
+The [literature discussion on page 2](paper/chowla.pdf#page=2) places the result alongside the logarithmic and almost-all-scale theorems of Tao and Tao–Teräväinen. Here the average is ordinary and the limit holds through all cutoffs. Chowla’s Problem 57 also concerns higher-degree polynomials. We treat products of linear factors.
 
 ## What the theorems say
 
