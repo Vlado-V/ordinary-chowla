@@ -28,6 +28,8 @@ public import Mathlib.Data.Fintype.Pi
 public import Mathlib.SetTheory.Cardinal.Finite
 public import Mathlib.NumberTheory.ArithmeticFunction.Moebius
 public import Mathlib.Analysis.Complex.Basic
+-- Match the instance of TopologicalSpace ℂ used in the affine limit.
+public import Mathlib.Analysis.CStarAlgebra.Classes
 public import Mathlib.Algebra.Ring.Periodic
 
 /-!
