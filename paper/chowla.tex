@@ -6,12 +6,14 @@
 \definecolor{ink}{HTML}{162F46}
 \definecolor{sea}{HTML}{006665}
 \definecolor{mute}{HTML}{546C77}
-\usepackage[colorlinks=true,linkcolor=sea,urlcolor=sea,citecolor=sea,bookmarksnumbered=true]{hyperref}
+\usepackage[pdfusetitle,colorlinks=true,linkcolor=sea,urlcolor=sea,citecolor=sea,bookmarksnumbered=true]{hyperref}
 \usepackage{bookmark}
 \usepackage{enumitem}
 \setlist[enumerate,1]{label=\textup{(\arabic*)}}
-\hypersetup{pdftitle={Ordinary Chowla correlations of all orders},
-pdfauthor={},pdfsubject={The local Gowers criterion and its application to the Liouville and M\"obius functions},
+\title{Ordinary Chowla correlations of all orders}
+\author{Vlado Vojdanovski}
+\date{}
+\hypersetup{pdfsubject={The local Gowers criterion and its application to the Liouville and M\"obius functions},
 bookmarksopen=true,bookmarksopenlevel=-1}
 \pagestyle{fancy}
 \fancyhf{}
@@ -128,13 +130,10 @@ bookmarksopen=true,bookmarksopenlevel=-1}
 \makeatother
 \begin{document}
 \makeatletter\renewcommand*\toclevel@part{-1}\makeatother
-\thispagestyle{empty}
 \pdfbookmark[-1]{Introduction and main results}{opening}
-\begin{center}
-{\bfseries\fontsize{21pt}{25pt}\selectfont
- Ordinary Chowla correlations of all orders\par}
-\end{center}
-\vspace{.25em}
+\maketitle
+\thispagestyle{empty}
+
 \begin{abstract}
 We prove that the product of the Liouville function along any
 fixed collection of pairwise nonproportional affine forms of positive
