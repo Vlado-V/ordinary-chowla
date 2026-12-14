@@ -1,7 +1,5 @@
 # Ordinary Chowla correlations of all orders from Dirichlet GRH
 
-**Verification status.** This source was first published while the full Lean build was running. Consult the [mechanical preflight runs](https://github.com/Vlado-V/ordinary-chowla/actions/workflows/palomar.yml) for the status of a particular commit. A successful preflight checks the declarations against the Challenge. Palomar registration is a separate step.
-
 For every nonempty fixed finite set $S$ of distinct nonnegative integers, the main Lean theorem gives
 
 $$
@@ -43,15 +41,15 @@ Four declarations take a proof of [`Chowla.DirichletGRH`](Chowla/GRH/Statement.l
 | Odd, modulus greater than one | $-1,-3,-5,\ldots$ |
 | Even, modulus greater than one | $0,-2,-4,\ldots$ |
 
-The type is definitionally equal to the statement of [`OAI.NumberTheory.GRH.generalized_riemann_hypothesis`](https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean) and the corresponding [OpenAI challenge](https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/ComparatorChallenges/ExtendedRiemannHypothesis.lean). The Lean definition here uses those binders and exclusions directly.
+The type is definitionally equal to the statement of [`OAI.NumberTheory.GRH.generalized_riemann_hypothesis`](https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean) and the corresponding [OpenAI challenge](https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/ComparatorChallenges/ExtendedRiemannHypothesis.lean).
 
-The paper cites the Dirichlet case of Corollary 1.2 of [The extended Riemann hypothesis for Dedekind zeta functions](https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/preprints/The-extended-Riemann-hypothesis-for-Dedekind-zeta-functions-December-11-2026/paper.pdf). This repository proves the implication from that input. The external proof of GRH is outside this build. [The bridge](Chowla/GRH/Bridge.lean) proves the needed nonvanishing for all characters to the right of the critical line, away from the principal pole. It passes to the primitive character and checks the extra Euler factors. [The explicit-formula guide](ErdosGRH/lean-grh.md) traces the subsequent uses.
+The paper cites the Dirichlet case of Corollary 1.2 of [The extended Riemann hypothesis for Dedekind zeta functions](https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/preprints/The-extended-Riemann-hypothesis-for-Dedekind-zeta-functions-December-11-2026/paper.pdf). The formalization takes this result as a hypothesis. [The bridge](Chowla/GRH/Bridge.lean) proves the needed nonvanishing for all characters to the right of the critical line, away from the principal pole. It passes to the primitive character and checks the extra Euler factors. [The explicit-formula guide](ErdosGRH/lean-grh.md) traces the subsequent uses.
 
-The local criterion uses no GRH input. In the other four theorems GRH is an explicit argument. All definitions in the Challenge have fixed values. Comparator checks the bodies recursively through the theorem statements. The [Comparator policy](comparator.json) permits just `propext`, `Classical.choice` and `Quot.sound`. The five deliberate `sorry` proofs in the standalone Challenge specify the comparison targets. The proof library and Solution are independent of that module.
+The local criterion is unconditional. Comparator checks the definitions used in all five statements, including the GRH premise and the interval norm. The [Comparator policy](comparator.json) permits just `propext`, `Classical.choice` and `Quot.sound`. The five deliberate `sorry` proofs in the standalone Challenge specify the comparison targets. The proof library and Solution are independent of that module.
 
 ## Reading the Lean argument
 
-The [proof guide](PROOF.md) follows the argument from ordinary averages to the estimates on polynomial nilsequences and back. The Lean construction works with finite estimates at a cutoff and ultrafilter limits. The manuscript uses a limiting law. The Lean proof obtains the savings needed for each fixed family of tests. It does not certify every stronger auxiliary bound stated for varying parameters in the paper. In particular, for $k$ distinct shifts the Lean proof takes order $\max(k,2)$. The sharper single-order consequence $k\le s+1$ in Theorem 2 is outside the comparison. The nilsequence corollary in [the appendix code](Chowla/Paper/Lengths.lean) uses the specified rational models and complexity convention.
+The [proof guide](PROOF.md) follows the argument from ordinary averages to the estimates on polynomial nilsequences and back. Lean uses finite estimates at a cutoff and ultrafilter limits to implement the limiting law of the manuscript. The formalization treats fixed families of tests. Stronger auxiliary bounds in the paper for varying families are outside its scope. For $k$ distinct shifts the Lean proof takes order $\max(k,2)$. The sharper single-order consequence $k\le s+1$ in Theorem 2 is outside the comparison. The nilsequence corollary in [the appendix code](Chowla/Paper/Lengths.lean) uses the specified rational models and complexity convention.
 
 ## Reproducing the checks
 
@@ -71,6 +69,6 @@ lake comparator --config comparator.json
 
 ## Sources, authorship and review
 
-Vlado Vojdanovski directed the investigation, supplied sources and selected the scope of the formalization. OpenAI Codex and parallel Codex agents developed the mathematical arguments, prepared the manuscript, adapted Lean dependencies, implemented the proofs and ran component checks and wrote the documentation. Agent review included matching the public statements to the manuscript and inspecting axiom dependencies of the components. Independent human peer review and novelty have not been established.
+Vlado Vojdanovski directed the investigation and selected the sources and scope. OpenAI Codex agents developed the argument, wrote the manuscript and documentation, adapted the dependencies and formalized the proofs. The agents compared the statements with the manuscript and checked the axiom dependencies. Independent human review and priority have not been established.
 
 The [project record](formalization.yaml) gives the source relationships and scope. The project uses the [Apache 2.0 license](LICENSE). [OAI](OAI) contains a port of the relevant parts of the OpenAI arithmetic progressions development, with its [license](THIRD_PARTY/OAI/LICENSE). [ErdosGRH](ErdosGRH) contains adapted analytic lemmas from Rahil Banthia’s GRH bridge. Its [notice](ErdosGRH/NOTICE) records earlier contributions. The trivial-zero definition and GRH statement adapt the Formal Conjectures material in the OpenAI release.

@@ -35,10 +35,9 @@ sources:
       includes the equivalence of (i) and (ii) in Theorem 2 and the Gowers
       norm conclusion of the main theorem of Appendix A.
     note: >-
-      Companion manuscript included with its LaTeX source. It predates
-      the Lean development and has no byline. The submission makes the
-      external Dirichlet GRH input explicit. The formal proof uses
-      different intermediate estimates, described in the README.
+      The manuscript and LaTeX source accompany the formalization.
+      The formal proof makes the external Dirichlet GRH input explicit.
+      The README describes the differences in intermediate estimates.
   - title: "The Riemann Hypothesis and Hilbert's Tenth Problem"
     authors: ["Sarvadaman Chowla"]
     type: "book"
@@ -164,7 +163,7 @@ automation:
         Codex and parallel Codex agents developed the mathematical argument,
         prepared the companion manuscript, ported dependencies, wrote and
         debugged the Lean proofs, and prepared repository documentation.
-        Lean and Lake were used to check the proof components.
+        Lean and Lake checked the development.
   notes: >-
     The human contributor set the problem, directed the investigation,
     supplied source material, and chose the scope of the GRH premise.
@@ -174,8 +173,7 @@ review:
   status: "agent-reviewed"
   notes: >-
     Codex agents checked the public statements against the manuscript and
-    inspected the main dependencies. Component checks used the pinned
-    toolchain. The project includes a transitive axiom audit script for
-    the five comparison targets and a Palomar preflight workflow. See
-    the run for the submitted revision for the full verification result.
-    No independent human peer review or priority claim is asserted.
+    inspected the proofs' axiom dependencies. All five solution theorems
+    use only the three standard Lean axioms. Four take primitive Dirichlet
+    GRH as an explicit argument. The local criterion is unconditional.
+    Independent human review and priority have not been established.
