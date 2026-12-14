@@ -1,0 +1,16 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "OrdinaryChowla.shifts",
+    "OrdinaryChowla.patterns",
+    "OrdinaryChowla.affine",
+    "OrdinaryChowla.localCriterion",
+    "OrdinaryChowla.localUniformity"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ]
+}

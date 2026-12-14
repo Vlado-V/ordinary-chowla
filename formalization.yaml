@@ -1,0 +1,181 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/99c678e569c7c4c0772db297c5ddd5e4c9b6322e/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Ordinary Chowla correlations of all orders from Dirichlet GRH"
+  description: >-
+    Assuming the generalized Riemann hypothesis for primitive Dirichlet
+    characters, every nonempty product of distinct fixed shifts of the
+    Liouville function has ordinary mean zero. Hence every prescribed
+    pattern of k signs has natural density 2^(-k). The result extends to
+    pairwise nonproportional affine forms of positive slope with integral
+    coefficients and a fixed periodic complex weight. Any of the Liouville
+    factors can be replaced by odd positive powers of the Möbius function,
+    and further positive even Möbius powers may be included. The limits
+    hold through all positive integer cutoffs. The project also proves,
+    without GRH, that ordinary shift cancellation at all orders is
+    equivalent to iterated local Gowers uniformity at all orders. Under
+    the same primitive Dirichlet GRH premise it proves local uniformity
+    for every growing window length eventually bounded by the starting scale.
+  authors: ["Vlado Vojdanovski"]
+  responsible_maintainers: ["Vlado Vojdanovski"]
+  license: "Apache-2.0"
+
+classification:
+  arxiv: ["math.NT", "math.CO"]
+  msc2020: ["11N37", "11N32", "11B30"]
+
+sources:
+  - title: "Ordinary Chowla correlations of all orders"
+    type: "paper"
+    relationship: "formalizes"
+    location: >-
+      paper/chowla.pdf, Theorem 1 and its sign-pattern consequence for
+      nonnegative shifts. For integer scales and lengths the comparison
+      includes the equivalence of (i) and (ii) in Theorem 2 and the Gowers
+      norm conclusion of the main theorem of Appendix A.
+    note: >-
+      Companion manuscript included with its LaTeX source. It predates
+      the Lean development and has no byline. The submission makes the
+      external Dirichlet GRH input explicit. The formal proof uses
+      different intermediate estimates, described in the README.
+  - title: "The Riemann Hypothesis and Hilbert's Tenth Problem"
+    authors: ["Sarvadaman Chowla"]
+    type: "book"
+    relationship: "background"
+    location: "Gordon and Breach, New York, 1965"
+    note: "Problem 57 is the source of the conjecture for Liouville values at polynomial arguments."
+  - title: "The extended Riemann hypothesis for Dedekind zeta functions"
+    authors: ["OpenAI"]
+    id: "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/preprints/The-extended-Riemann-hypothesis-for-Dedekind-zeta-functions-December-11-2026/paper.pdf"
+    type: "paper"
+    relationship: "background"
+    location: "Corollary 1.2 and the associated primitive Dirichlet GRH declaration"
+    note: >-
+      The mathematical input is the Dirichlet specialization. Its
+      associated Lean proposition is copied as a hypothesis with the
+      same trivial-zero exclusions, including modulus one.
+  - title: "Quasipolynomial Bounds for Arithmetic Progressions"
+    authors: ["OpenAI"]
+    id: "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/preprints/Quasipolynomial-Bounds-for-Arithmetic-Progressions-September-23-2026/paper.pdf"
+    type: "paper"
+    relationship: "background"
+    note: >-
+      Source of the quantitative inverse theorem and rational nilsequence
+      machinery. The dependent Lean proofs are included in the project.
+  - title: "An inverse theorem for the Gowers U^{s+1}[N]-norm"
+    authors: ["Ben Green", "Terence Tao", "Tamar Ziegler"]
+    id: "https://arxiv.org/abs/1009.3998"
+    type: "paper"
+    relationship: "background"
+    note: "Background on the detection of interval uniformity by nilsequences."
+
+related_formalizations:
+  - id: "https://github.com/openai/math/tree/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/Combinatorics/Progressions"
+    relationship: "adapts"
+    note: >-
+      The relevant sources, including the finite interval inverse theorem,
+      are ported to Lean 4.35 and the module system under OAI/. The proof
+      uses these lemmas in the construction and comparison of orbit tests.
+  - id: "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean"
+    relationship: "other"
+    note: >-
+      The type of OAI.NumberTheory.GRH.generalized_riemann_hypothesis
+      supplies our one external premise. The Lean definition uses the
+      binders and trivial-zero exclusions in this source. The upstream
+      proof is external.
+  - id: "https://github.com/anotb/grh-bridge-lean/tree/ab0e8163e21bc233c03754a61094256d8d1bb962"
+    relationship: "adapts"
+    note: >-
+      ErdosGRH/ adapts the explicit-formula estimates of Rahil Banthia.
+      The new bridge to these estimates starts from primitive characters.
+      ErdosGRH/NOTICE records the earlier grh-lean and Mathlib contributions.
+  - id: "https://github.com/leanprover-community/mathlib4/tree/56a005855ea17e0b0958f73ec801ae140b0a1679"
+    relationship: "builds-on"
+    note: >-
+      Mathlib supplies the Liouville and Möbius functions, L-functions,
+      harmonic analysis, finite combinatorics and the algebraic framework.
+
+status:
+  scope: >-
+    All fixed orders and every integer cutoff, with Dirichlet GRH an
+    explicit hypothesis in four results. The local criterion is unconditional.
+    No uniformity in varying shifts or quantitative rate is asserted.
+    The sharper single-order implication for k ≤ s+1 in Theorem 2 and the
+    full family of auxiliary nilsequence bounds are outside the comparison.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+  main_results:
+    - declaration: "OrdinaryChowla.shifts"
+      file: "Solution.lean"
+      comparator_config: "comparator.json"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies:
+        - statement: "Dirichlet GRH for primitive characters, as an explicit argument"
+          source: "The extended Riemann hypothesis for Dedekind zeta functions"
+    - declaration: "OrdinaryChowla.patterns"
+      file: "Solution.lean"
+      comparator_config: "comparator.json"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies:
+        - statement: "Dirichlet GRH for primitive characters, as an explicit argument"
+          source: "The extended Riemann hypothesis for Dedekind zeta functions"
+    - declaration: "OrdinaryChowla.affine"
+      file: "Solution.lean"
+      comparator_config: "comparator.json"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies:
+        - statement: "Dirichlet GRH for primitive characters, as an explicit argument"
+          source: "The extended Riemann hypothesis for Dedekind zeta functions"
+    - declaration: "OrdinaryChowla.localCriterion"
+      file: "Solution.lean"
+      comparator_config: "comparator.json"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+    - declaration: "OrdinaryChowla.localUniformity"
+      file: "Solution.lean"
+      comparator_config: "comparator.json"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies:
+        - statement: "Dirichlet GRH for primitive characters, as an explicit argument"
+          source: "The extended Riemann hypothesis for Dedekind zeta functions"
+
+fidelity:
+  divergences: >-
+    The paper cites an external result for GRH. Lean makes this premise
+    explicit wherever needed. The correlation theorems use sums over
+    positive integers up to N, natural shifts in the first two declarations
+    and signed intercepts in the third. They use Mathlib's zero values
+    at zero to omit nonpositive arguments. The Lean proof treats cutoffs
+    via ultrafilters. It uses finitely many rational models and observables
+    while allowing arbitrary polynomial orbits. It proves the estimates
+    needed for the final means. See the README for details.
+
+automation:
+  methods:
+    - method: "agent"
+      framework: "OpenAI Codex"
+      tool_setup: >-
+        Codex and parallel Codex agents developed the mathematical argument,
+        prepared the companion manuscript, ported dependencies, wrote and
+        debugged the Lean proofs, and prepared repository documentation.
+        Lean and Lake were used to check the proof components.
+  notes: >-
+    The human contributor set the problem, directed the investigation,
+    supplied source material, and chose the scope of the GRH premise.
+    The mathematical writing and formalization used extensive automation.
+
+review:
+  status: "agent-reviewed"
+  notes: >-
+    Codex agents checked the public statements against the manuscript and
+    inspected the main dependencies. Component checks used the pinned
+    toolchain. The project includes a transitive axiom audit script for
+    the five comparison targets and a Palomar preflight workflow. See
+    the run for the submitted revision for the full verification result.
+    No independent human peer review or priority claim is asserted.
