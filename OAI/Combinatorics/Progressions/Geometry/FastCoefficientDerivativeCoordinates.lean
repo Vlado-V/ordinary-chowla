@@ -282,20 +282,20 @@ variable {σ κ L : Type*} [Fintype σ] [Fintype κ] [LieRing L] [LieAlgebra ℚ
   (F : NilpotentLieFiltration L (s + 1))
   (U : LieSubalgebra ℚ (F.squareFiltration.quotientTop.PolynomialSymbol (fun _ : σ => 1)))
   (b : Basis κ ℝ (F.RealFirstCoefficientModule (fun _ : σ => 1) ⧸
-    F.realFirstCoefficientFastSubmodule (fun _ => 1) (by simp)
+    F.realFirstCoefficientFastSubmodule (fun _ => 1) (fun _ => Nat.zero_lt_one)
       (F.reducedSquareFastRelativeSubmodule (fun _ => 1) U)))
 
 noncomputable def fastCoefficientDirectionCoordinates
     (B : F.RealAdaptedPolynomialGroup (fun _ : σ => 1)) : (σ → ℝ) →ₗ[ℝ] (κ → ℝ) :=
   b.equivFun.toLinearMap.comp
-    ((F.realFirstCoefficientFastSubmodule (fun _ => 1) (by simp)
+    ((F.realFirstCoefficientFastSubmodule (fun _ => 1) (fun _ => Nat.zero_lt_one)
       (F.reducedSquareFastRelativeSubmodule (fun _ => 1) U)).mkQ.comp
         (F.realFirstCoefficientDirectionMap B.coord))
 
 theorem fastCoefficientDirectionCoordinates_apply
     (B : F.RealAdaptedPolynomialGroup (fun _ : σ => 1)) (h : σ → ℝ) :
     F.fastCoefficientDirectionCoordinates U b B h =
-      b.equivFun ((F.realFirstCoefficientFastSubmodule (fun _ => 1) (by simp)
+      b.equivFun ((F.realFirstCoefficientFastSubmodule (fun _ => 1) (fun _ => Nat.zero_lt_one)
         (F.reducedSquareFastRelativeSubmodule (fun _ => 1) U)).mkQ
           (F.realFirstCoefficientDirectionMap B.coord h)) := rfl
 
@@ -305,17 +305,17 @@ theorem fastCoefficientAdjoint_coordinates [DecidableEq κ]
     (hB : (F.adaptedReducedRealSymbolHom (fun _ => 1) B).coord ∈
       realificationLieSubalgebra (F.reducedSquareFastDiagonalSubalgebra (fun _ => 1) U))
     (x : F.RealFirstCoefficientModule (fun _ : σ => 1)) :
-    b.equivFun ((F.realFirstCoefficientFastSubmodule (fun _ => 1) (by simp)
+    b.equivFun ((F.realFirstCoefficientFastSubmodule (fun _ => 1) (fun _ => Nat.zero_lt_one)
       (F.reducedSquareFastRelativeSubmodule (fun _ => 1) U)).mkQ
         (F.realFirstCoefficientAdjoint (fun _ => 1) B x)) =
-      LinearMap.toMatrix b b (F.realFastCoefficientAdjoint (fun _ => 1) (by simp) U B hB).toLinearMap *ᵥ
-        b.equivFun ((F.realFirstCoefficientFastSubmodule (fun _ => 1) (by simp)
+      LinearMap.toMatrix b b (F.realFastCoefficientAdjoint (fun _ => 1) (fun _ => Nat.zero_lt_one) U B hB).toLinearMap *ᵥ
+        b.equivFun ((F.realFirstCoefficientFastSubmodule (fun _ => 1) (fun _ => Nat.zero_lt_one)
           (F.reducedSquareFastRelativeSubmodule (fun _ => 1) U)).mkQ x) := by
   have h := LinearMap.toMatrix_mulVec_repr b b
-    (F.realFastCoefficientAdjoint (fun _ => 1) (by simp) U B hB).toLinearMap
-    ((F.realFirstCoefficientFastSubmodule (fun _ => 1) (by simp)
+    (F.realFastCoefficientAdjoint (fun _ => 1) (fun _ => Nat.zero_lt_one) U B hB).toLinearMap
+    ((F.realFirstCoefficientFastSubmodule (fun _ => 1) (fun _ => Nat.zero_lt_one)
       (F.reducedSquareFastRelativeSubmodule (fun _ => 1) U)).mkQ x)
-  exact (congrArg b.equivFun (F.realFastCoefficientAdjoint_mk (fun _ => 1) (by simp) U B hB x)).symm.trans
+  exact (congrArg b.equivFun (F.realFastCoefficientAdjoint_mk (fun _ => 1) (fun _ => Nat.zero_lt_one) U B hB x)).symm.trans
     h.symm
 
 theorem fastCoefficientDerivative_coordinates [DecidableEq κ]
@@ -325,18 +325,18 @@ theorem fastCoefficientDerivative_coordinates [DecidableEq κ]
     (h : σ → ℝ) (S R : F.RealFirstCoefficientModule (fun _ : σ => 1))
     (heq : F.realFirstCoefficientDirectionMap B.coord h -
       (S + F.realFirstCoefficientAdjoint (fun _ => 1) B R) ∈
-        F.realFirstCoefficientFastSubmodule (fun _ => 1) (by simp)
+        F.realFirstCoefficientFastSubmodule (fun _ => 1) (fun _ => Nat.zero_lt_one)
           (F.reducedSquareFastRelativeSubmodule (fun _ => 1) U)) :
     F.fastCoefficientDirectionCoordinates U b B h =
-      b.equivFun ((F.realFirstCoefficientFastSubmodule (fun _ => 1) (by simp)
+      b.equivFun ((F.realFirstCoefficientFastSubmodule (fun _ => 1) (fun _ => Nat.zero_lt_one)
         (F.reducedSquareFastRelativeSubmodule (fun _ => 1) U)).mkQ S) +
-      LinearMap.toMatrix b b (F.realFastCoefficientAdjoint (fun _ => 1) (by simp) U B hB).toLinearMap *ᵥ
-        b.equivFun ((F.realFirstCoefficientFastSubmodule (fun _ => 1) (by simp)
+      LinearMap.toMatrix b b (F.realFastCoefficientAdjoint (fun _ => 1) (fun _ => Nat.zero_lt_one) U B hB).toLinearMap *ᵥ
+        b.equivFun ((F.realFirstCoefficientFastSubmodule (fun _ => 1) (fun _ => Nat.zero_lt_one)
           (F.reducedSquareFastRelativeSubmodule (fun _ => 1) U)).mkQ R) := by
   have hq := (Submodule.Quotient.eq
-    (F.realFirstCoefficientFastSubmodule (fun _ => 1) (by simp)
+    (F.realFirstCoefficientFastSubmodule (fun _ => 1) (fun _ => Nat.zero_lt_one)
       (F.reducedSquareFastRelativeSubmodule (fun _ => 1) U))).mpr heq
-  let q := (F.realFirstCoefficientFastSubmodule (fun _ => 1) (by simp)
+  let q := (F.realFirstCoefficientFastSubmodule (fun _ => 1) (fun _ => Nat.zero_lt_one)
     (F.reducedSquareFastRelativeSubmodule (fun _ => 1) U)).mkQ
   have hadd := (b.equivFun.toLinearMap.comp q).map_add S (F.realFirstCoefficientAdjoint (fun _ => 1) B R)
   have hadj := F.fastCoefficientAdjoint_coordinates U b B hB R

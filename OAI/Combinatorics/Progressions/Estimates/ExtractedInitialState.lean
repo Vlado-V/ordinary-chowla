@@ -21,6 +21,10 @@ namespace Erdos3.NilpotentLieFiltration
 
 open Module
 
+private theorem removalGrid_map_sub {V W : Type*} [AddCommGroup V] [Module ℝ V]
+    [AddCommGroup W] [Module ℝ W] (e : V ≃ₗ[ℝ] W) (x y : V) :
+    e (x - y) = e x - e y := e.toLinearMap.map_sub x y
+
 theorem exists_fastCoefficient_rational_removal_grid (s : ℕ) :
     ∃ C : ℕ, 2 ≤ C ∧
     ∀ {σ ι κ L : Type*} [Fintype σ] [Fintype ι] [Fintype κ] [LieRing L] [LieAlgebra ℚ L]
@@ -85,7 +89,7 @@ theorem exists_fastCoefficient_rational_removal_grid (s : ℕ) :
     exact hproj m _ (hlog g.val.coord hg h)
   refine ⟨haction, hderivative, ?_⟩
   intro x hx h
-  rw [map_sub]
+  rw [removalGrid_map_sub]
   exact realDenominatorGrid_sub (dproj * m) _ _ (haction x hx) (hderivative h)
 
 end Erdos3.NilpotentLieFiltration
@@ -736,7 +740,7 @@ theorem exists_initialFormalState_after_removal
       (div_nonneg (Real.exp_pos p).le (hT j).le) _).mp hj i
   · intro i
     change b.equivFun (ρ c (rational i) - Y c i) ∈ realDenominatorGrid r
-    rw [map_sub]
+    rw [removalGrid_map_sub]
     exact realDenominatorGrid_sub r _ _ (hc _ (hrational i)) (hYc i)
 
 end Erdos3.NilpotentLieFiltration
