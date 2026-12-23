@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: OpenAI, Vlado Vojdanovski
 -/
 -- General cube geometry adapted from openai/math.
+-- The two group instances are named here to match the standalone challenge.
 -- Upstream revision: 0a7d702ba75db81ba09de7600adeefcd637588c1.
 
 module
@@ -19,13 +20,13 @@ open scoped BigOperators
 
 namespace OAI.Erdos3
 
-variable {H : Type*} [AddCommGroup H]
+variable {H : Type*} [instH : AddCommGroup H]
 
 /-- Sum of the increments selected by the vertex. -/
 def cubeShift {j : ℕ} (hs : Fin j → H) (ω : Fin j → Bool) : H :=
   ∑ i, if ω i then hs i else 0
 
-variable {A : Type*} [AddCommGroup A]
+variable {A : Type*} [instA : AddCommGroup A]
 
 /-- The point selected by a Boolean vertex of a cube with increments and a base point. -/
 abbrev cubeVertex {j : ℕ} (p : (Fin j → A) × A) (ω : Fin j → Bool) : A :=

@@ -22,8 +22,6 @@ public import Mathlib.Data.Nat.Periodic
 public import Mathlib.Analysis.Complex.Basic
 public import Mathlib.Analysis.Asymptotics.Defs
 public import Mathlib.Data.Int.ModEq
-public import Mathlib.Analysis.CStarAlgebra.Classes
-public import Mathlib.Algebra.Ring.Periodic
 
 /-!
 # Ordinary Chowla correlations of all orders
@@ -39,13 +37,13 @@ open scoped BigOperators
 
 namespace OAI.Erdos3
 
-variable {H : Type*} [AddCommGroup H]
+variable {H : Type*} [instH : AddCommGroup H]
 
 /-- Sum of the increments selected by the vertex. -/
 def cubeShift {j : ℕ} (hs : Fin j → H) (ω : Fin j → Bool) : H :=
   ∑ i, if ω i then hs i else 0
 
-variable {A : Type*} [AddCommGroup A]
+variable {A : Type*} [instA : AddCommGroup A]
 
 /-- The point selected by a Boolean vertex of a cube with increments and a base point. -/
 abbrev cubeVertex {j : ℕ} (p : (Fin j → A) × A) (ω : Fin j → Bool) : A :=
