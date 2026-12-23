@@ -1,11 +1,11 @@
-name: Lean 4.36 complete proof replay
+name: Lean 4.36 default kernel on Linux
 on:
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
 jobs:
-  scan-declarations:
+  replay-export:
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     steps:
@@ -21,96 +21,40 @@ jobs:
           tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP/toolchain" --strip-components=1
           rm "$RUNNER_TEMP/lean.tar.zst"
           echo "$RUNNER_TEMP/toolchain/bin" >> "$GITHUB_PATH"
-      - name: Get pinned dependencies
+
+      - name: Restore the exact export that passed con-ron
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          repo=Vlado-V/ordinary-chowla
+          test "$(gh run view 51366969864 --repo "$repo" --json headSha --jq .headSha)" = "5e497f285723f6e752bee3a8c48eb522ca980b3d"
+          git diff --exit-code 5e497f285723f6e752bee3a8c48eb522ca980b3d -- LeanPool Solution.lean Challenge.lean comparator.json lakefile.toml lake-manifest.json lean-toolchain
+          gh run download 51366969864 --repo "$repo" -n kernel-diagnostic
+          zstd -d Solution.export.zst
+          echo "5d8aaa79079e935bbc79fac08089aca70bb7fa81d700e41e746eecafa97faf0e  Solution.export" | sha256sum -c -
           lean --version
-          df -h .
-          python3 - <<'PY'
-          import json,subprocess
-          from pathlib import Path
-          for pkg in json.load(open('lake-manifest.json'))['packages']:
-              dest = Path('.lake/packages')/pkg['name']
-              dest.mkdir(exist_ok=True,parents=True)
-              for args in [['init','-q'],['remote','add','origin',pkg['url']],['fetch','--depth','1','-q','origin',pkg['rev']],['checkout','-q','--detach',pkg['rev']]]:
-                  subprocess.run(['git',*args],cwd=dest,check=True)
-          PY
-          lake exe cache get
-
-
-      - name: Restore grh build from 70af90fe31
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Reserve temporary swap on the disposable hosted VM
         run: |
           set -euo pipefail
-          repo=Vlado-V/ordinary-chowla
-          test "$(gh run view 51365804449 --repo "$repo" --json headSha --jq .headSha)" = "70af90fe31fcdbcb5710a97ec4a4bb0c288f5f54"
-          gh run download 51365804449 --repo "$repo" -n build-grh
-          tar --zstd -xf build-grh.tar.zst
-          rm build-grh.tar.zst
-
-      - name: Restore chowla build from bb22ea0320
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          repo=Vlado-V/ordinary-chowla
-          test "$(gh run view 51330047018 --repo "$repo" --json headSha --jq .headSha)" = "bb22ea0320cbfaffe427e8960568f2443951600a"
-          gh run download 51330047018 --repo "$repo" -n build-chowla
-          tar --zstd -xf build-chowla.tar.zst
-          rm build-chowla.tar.zst
-
-      - name: Build the joined Solution from the corrected sources
-        run: |
-          set -o pipefail
-          lake build Solution 2>&1 | tee build.log | tail -60
           df -h .
+          swap="$RUNNER_TEMP/replay.swap"
+          test "$(df -k "$RUNNER_TEMP"|tail -1|awk '{print $4}')" -gt 36000000
+          install -m 600 /dev/null "$swap"
+          fallocate -l 20G "$swap"
+          sudo mkswap "$swap"
+          sudo swapon "$swap"
           free -h
-          cat /proc/swaps
-      - name: Print and check the axiom sets for all five results and all seven definitions
-        run: |
-          python3 scripts/check-axioms.py
-      - name: Export the five declarations and Lean primitives
-        run: |
-          readarray -t thms < <(jq -r '.theorem_names[]' comparator.json)
-          readarray -t axioms < <(jq -r '.permitted_axioms[]' comparator.json)
-          /usr/bin/time -v lake env leanexport Solution -- \
-            Quot Quot.mk Quot.lift Quot.ind "${thms[@]}" "${axioms[@]}" \
-            Nat.add Nat.sub Nat.mul Nat.pow Nat.gcd Nat.div Nat.mod Nat.beq Nat.ble \
-            Nat.land Nat.lor Nat.xor Nat.shiftLeft Nat.shiftRight String.ofList Char.ofNat \
-            List eagerReduce Nat String String.mk Char optParam autoParam semiOutParam outParam > Solution.export
-          wc -lc Solution.export
-          sha256sum Solution.export | tee export.sha256
-          zstd -T2 -3 Solution.export
-      - name: Save the public proof export for diagnosis
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: kernel-diagnostic
-          path: Solution.export.zst
-          retention-days: 1
-          compression-level: 0
-      - name: Check the identical export with the independent kernel pinned by Palomar
-        id: second
-        continue-on-error: true
+      - name: Run the unmodified default kernel on all declarations
         run: |
           set -euo pipefail
-          curl -fsSL --retry 4 https://github.com/leanprover/lean4/releases/download/v4.37.0-rc2/lean-4.37.0-rc2-linux.tar.zst -o "$RUNNER_TEMP/second.tar.zst"
-          echo "21f6c1950765a2fcfd34d9925904fe0032f85ca0601df147037b38b3fe0a1ce6  $RUNNER_TEMP/second.tar.zst" | sha256sum -c -
-          tar --zstd -xOf "$RUNNER_TEMP/second.tar.zst" -- lean-4.37.0-rc2-linux/bin/con-ron > "$RUNNER_TEMP/con-ron"
-          echo "ef7244959fe53aa85dfab5ce08ae0d53c3830f24258871620c8c10957287d5de  $RUNNER_TEMP/con-ron" | sha256sum -c -
-          chmod +x "$RUNNER_TEMP/con-ron"
-          rm "$RUNNER_TEMP/second.tar.zst"
-          /usr/bin/time -v "$RUNNER_TEMP/con-ron" --jobs=3 --verified Solution.export 2>&1 | tee second.log
-      - name: Retain checker diagnostics
+          ulimit -s
+          /usr/bin/time -v leanchecker --from-export Solution.export 2>&1 | tee kernel.log
+          grep -Fxq 'Lean default kernel accepts the solution' kernel.log
+      - name: Save checker output
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: kernel-log
           retention-days: 1
-          path: |
-            second.log
-            build.log
-            export.sha256
-
-      - name: Require the independent check to have succeeded
-        if: always()
-        run: test "${{ steps.second.outcome }}" = success
+          path: kernel.log
