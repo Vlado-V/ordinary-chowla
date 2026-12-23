@@ -6,10 +6,6 @@ permissions:
   actions: read
 jobs:
   scan-declarations:
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [0, 1, 2]
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     steps:
@@ -41,41 +37,62 @@ jobs:
           lake exe cache get
 
 
-      - name: Restore grh build from 2eaca095ef
+      - name: Restore grh build from 3f7edfd3cb
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           repo=Vlado-V/ordinary-chowla
-          test "$(gh run view 51351748269 --repo "$repo" --json headSha --jq .headSha)" = "2eaca095efd56a965a45822b843ffa3c14c947eb"
-          gh run download 51351748269 --repo "$repo" -n build-grh
+          test "$(gh run view 51360344311 --repo "$repo" --json headSha --jq .headSha)" = "3f7edfd3cb77e35c5e42946620c4ce0a75a09e44"
+          gh run download 51360344311 --repo "$repo" -n build-grh
           tar --zstd -xf build-grh.tar.zst
           rm build-grh.tar.zst
+      - name: Compile compact GRH
+        run: |
+          set -o pipefail
+          lake build LeanPool.GeneralizedRiemannHypothesis.Main 2>&1 | tee build-grh.log | tail -80
+          df -h .
+      - name: Pack the build for incremental diagnostics
+        if: always()
+        run: |
+          du -hs .lake/build
+          tar -I 'zstd -T2 -3' -cf build-grh.tar.zst .lake/build
+          ls -lh build-grh.tar.zst
+      - name: Retain the diagnostic build
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: build-grh
+          path: build-grh.tar.zst
+          retention-days: 1
+          compression-level: 0
+      - name: Retain compilation details
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: build-messages
+          path: build-grh.log
+          retention-days: 1
 
-
-      - name: Replay small module groups in separate processes
-        env:
-          SCAN_PART: ${{ matrix.part }}
+      - name: Check the changed proof terms with all definitions visible
         run: |
           set -euo pipefail
           : > names.txt
-          # Use sources matching the cached build so the line-count partitions are identical.
-          git restore --source=2eaca095efd56a965a45822b843ffa3c14c947eb -- LeanPool
-          python3 scripts/split-scan.py "$SCAN_PART"
-          rm batch-0.txt
-          if [ "$SCAN_PART" -lt 2 ]; then rm batch-1.txt; fi
-          # Take the previously unseen last batches first.
-          for src in $(ls -r batch-*.txt); do
-            cp "$src" wanted.txt
-            echo "Starting $src"
-            RECHECK_OUT="$src.log" /usr/bin/time -f '%E elapsed %M KiB' lake env lean -j1 --tstack=96000 --run scripts/Scan.lean 2>&1 | tee -a scanner.log
-            tail -2 "$src.log"
-          done
-          if grep '^FAIL' batch-*.log; then exit 1; fi
+          cat > wanted.txt <<'END'
+          LeanPool.GeneralizedRiemannHypothesis.New.Data.DataExist
+          LeanPool.GeneralizedRiemannHypothesis.New.DiscreteSeries.RestrictionLemma
+          LeanPool.GeneralizedRiemannHypothesis.New.Filling.FillingData
+          LeanPool.GeneralizedRiemannHypothesis.New.Rows.SparseThetaSum
+          LeanPool.GeneralizedRiemannHypothesis.New.Seesaw.IndexTypes
+          LeanPool.GeneralizedRiemannHypothesis.New.SiegelWeil.DescentsVanishPlanes
+          END
+          SCAN_LIMIT=1000 /usr/bin/time -v lake env lean -j1 --tstack=100000 --run scripts/Scan.lean 2>&1 | tee scanner.log
+          tail -15 scan.log
+          if grep '^FAIL' scan.log; then exit 1; fi
       - name: Retain diagnostics
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: scan-logs-${{ matrix.part }}
+          name: scan-logs
           path: '*.log'
           retention-days: 1

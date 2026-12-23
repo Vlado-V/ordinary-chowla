@@ -231,7 +231,7 @@ noncomputable def Data.filling : Filling D.E D.shape := by
     ϱ_le_k := ?_
     k_le_f := ?_
     size_le := by
-      try rify [Shape.k, card_X₀, finrank_eq_two_mul_card_infinitePlace, inv_pow, pow_mul']
+      rify [Shape.k, card_X₀, finrank_eq_two_mul_card_infinitePlace, inv_pow, pow_mul']
       exact D.le_of_hasLogBound (by
         norm_num
         obtain ⟨hc, hx, hx₁, hb, -⟩ := D.scale
