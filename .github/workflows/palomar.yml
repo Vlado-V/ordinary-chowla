@@ -1,4 +1,4 @@
-name: Lean 4.36 real arithmetic diagnostic
+name: Lean 4.36 declaration diagnostic
 on:
   workflow_dispatch:
 permissions:
@@ -35,14 +35,45 @@ jobs:
           PY
           lake exe cache get
 
-
-      - name: Compare module elaboration with full kernel visibility
+      - name: Compile compact GRH
         run: |
-          set -eo pipefail
-          mkdir -p .lake/build/lib/lean/LeanPool
-          lake env lean -o .lake/build/lib/lean/LeanPool/ScaleProbe.olean LeanPool/ScaleProbe.lean
-          sed '1cimport LeanPool.ScaleProbe' scripts/Scan.lean > ScaleScan.lean
-          RECHECK_OUT=scan.log lake env lean -DmaxHeartbeats=4000000 --tstack=400000 ScaleScan.lean
-          cat scan.log
-          lake env leanexport LeanPool.ScaleProbe -- sci1 sci2 sci3 sci4 sci5 sci6 sci7 Quot Quot.mk Quot.lift Quot.ind > Test.export
-          leanchecker --from-export Test.export
+          set -o pipefail
+          lake build LeanPool.GeneralizedRiemannHypothesis.Main 2>&1 | tee build-grh.log | tail -80
+          df -h .
+      - name: Pack the build for incremental diagnostics
+        if: always()
+        run: |
+          du -hs .lake/build
+          tar -I 'zstd -T2 -3' -cf build-grh.tar.zst .lake/build
+          ls -lh build-grh.tar.zst
+      - name: Retain the diagnostic build
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: build-grh
+          path: build-grh.tar.zst
+          retention-days: 1
+          compression-level: 0
+      - name: Identify each failing declaration
+        if: always()
+        run: |
+          set -o pipefail
+          if [[ ! -f .lake/build/lib/lean/LeanPool/GeneralizedRiemannHypothesis/Main.olean ]]; then
+            python3 - <<'PY'
+          from pathlib import Path
+          fs=Path('.lake/build/lib/lean')
+          roots=[f for f in (fs/'LeanPool/GeneralizedRiemannHypothesis').rglob('*.olean')]
+          print('Compiled GRH modules',len(roots))
+          s=Path('scripts/Scan.lean')
+          s.write_text(''.join('import '+'.'.join(f.relative_to(fs).with_suffix('').parts)+'\n' for f in sorted(roots))+s.read_text().split('\n',1)[1])
+          PY
+          fi
+          RECHECK_OUT=scan.log /usr/bin/time -v lake env lean -DmaxHeartbeats=4000000 --tstack=400000 scripts/Scan.lean 2>&1 | tee scanner.log
+          tail -10 scan.log
+      - name: Retain diagnostics
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: scan-logs
+          path: '*.log'
+          retention-days: 1
