@@ -1,10 +1,10 @@
-name: Lean 4.36 direct kernel diagnostic
+name: Lean 4.36 declaration diagnostic
 on:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  replay-export:
+  scan-declarations:
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     steps:
@@ -34,43 +34,42 @@ jobs:
                   subprocess.run(['git',*args],cwd=dest,check=True)
           PY
           lake exe cache get
-      - name: Build the exact unconditional Solution
+
+      - name: Check the scanner on the scale definitions
         run: |
           set -o pipefail
-          git diff --exit-code dfc8d4dcd434764624c6f05a3c4e3f451b1c1298 HEAD -- '*.lean' 'lake*' lean-toolchain comparator.json
-          lake build Solution 2>&1 | tee build.log | tail -50
+          lake build LeanPool.GeneralizedRiemannHypothesis.New.Data.Magnitudes 2>&1 | tee build-mags.log | tail -30
+          sed '1s/GeneralizedRiemannHypothesis.Main/GeneralizedRiemannHypothesis.New.Data.Magnitudes/' scripts/Scan.lean > ScanMags.lean
+          RECHECK_OUT=mags.log lake env lean -DmaxHeartbeats=4000000 --tstack=400000 ScanMags.lean | tee scanner-test.log || echo 'Scanner needs a fix'
+          tail -10 mags.log || true
+      - name: Compile compact GRH
+        run: |
+          set -o pipefail
+          lake build LeanPool.GeneralizedRiemannHypothesis.Main 2>&1 | tee build-grh.log | tail -40
           df -h .
-      - name: Export the five declarations and Lean primitives
+      - name: Pack the build for incremental diagnostics
+        if: always()
         run: |
-          readarray -t thms < <(jq -r '.theorem_names[]' comparator.json)
-          readarray -t axioms < <(jq -r '.permitted_axioms[]' comparator.json)
-          /usr/bin/time -v lake env leanexport Solution -- \
-            Quot Quot.mk Quot.lift Quot.ind "${thms[@]}" "${axioms[@]}" \
-            Nat.add Nat.sub Nat.mul Nat.pow Nat.gcd Nat.div Nat.mod Nat.beq Nat.ble \
-            Nat.land Nat.lor Nat.xor Nat.shiftLeft Nat.shiftRight String.ofList Char.ofNat \
-            List eagerReduce Nat String String.mk Char optParam autoParam semiOutParam outParam > Solution.export
-          wc -lc Solution.export
-          sha256sum Solution.export
-          zstd -T2 -3 Solution.export
-      - name: Save the public proof export for diagnosis
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: kernel-diagnostic
-          path: Solution.export.zst
-          retention-days: 1
-          compression-level: 0
-      - name: Run the bundled Lean checker with error output enabled
-        run: |
-          set -o pipefail
-          ulimit -s
-          free -h
-          /usr/bin/time -v leanchecker --from-export Solution.export 2>&1 | tee kernel.log
-      - name: Retain checker diagnostics
+          du -hs .lake/build
+          tar -I 'zstd -T2 -3' -cf build-grh.tar.zst .lake/build
+          ls -lh build-grh.tar.zst
+      - name: Retain the diagnostic build
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: kernel-log
+          name: build-grh
+          path: build-grh.tar.zst
           retention-days: 1
-          path: |
-            kernel.log
-            build.log
+          compression-level: 0
+      - name: Identify each failing declaration
+        run: |
+          set -o pipefail
+          RECHECK_OUT=scan.log /usr/bin/time -v lake env lean -DmaxHeartbeats=4000000 --tstack=400000 scripts/Scan.lean 2>&1 | tee scanner.log
+          tail -10 scan.log
+      - name: Retain diagnostics
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: scan-logs
+          path: '*.log'
+          retention-days: 1
