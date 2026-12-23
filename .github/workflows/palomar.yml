@@ -47,12 +47,30 @@ jobs:
           gh run download 51351748269 --repo "$repo" -n build-grh
           tar --zstd -xf build-grh.tar.zst
           rm build-grh.tar.zst
-      - name: Inspect the proof terms without loading the elaborator extensions
+
+      - name: Test the flagged declarations with the replay limit
         run: |
           set -eo pipefail
-          free -h
-          /usr/bin/time -v lake env lean -j1 --tstack=96000 --run scripts/Scan.lean 2>&1 | tee scanner.log
-          tail -12 scan.log
+          cat >wanted.txt <<'END'
+          LeanPool.GeneralizedRiemannHypothesis.New.Data.DataExist
+          LeanPool.GeneralizedRiemannHypothesis.New.DiscreteSeries.RestrictionLemma
+          LeanPool.GeneralizedRiemannHypothesis.New.Filling.FillingData
+          LeanPool.GeneralizedRiemannHypothesis.New.Seesaw.IndexTypes
+          LeanPool.GeneralizedRiemannHypothesis.New.SiegelWeil.DescentsVanishPlanes
+          END
+          cat >names.txt <<'END'
+          _private.LeanPool.GeneralizedRiemannHypothesis.New.Filling.FillingData.0.GRH.Data.filling._proof_41
+          _private.LeanPool.GeneralizedRiemannHypothesis.New.Seesaw.IndexTypes.0.GRH.Data.logLevelTarget_mem_Icc._proof_1_12
+          _private.LeanPool.GeneralizedRiemannHypothesis.New.Seesaw.IndexTypes.0.GRH.Data.hasLogBound_varpi._proof_40
+          _private.LeanPool.GeneralizedRiemannHypothesis.New.Seesaw.IndexTypes.0.GRH.Data.instHasLogBoundBigOmegaSIteRealEqBoolTrueOfNatHMulNegLogX._proof_3
+          _private.LeanPool.GeneralizedRiemannHypothesis.New.Seesaw.IndexTypes.0.GRH.Data.logLevelTarget_mem_Icc._proof_1_15
+          _private.LeanPool.GeneralizedRiemannHypothesis.New.Data.DataExist.0.GRH.exists_data._proof_1_77
+          _private.LeanPool.GeneralizedRiemannHypothesis.New.Data.DataExist.0.GRH.exists_data._proof_1_83
+          _private.LeanPool.GeneralizedRiemannHypothesis.New.DiscreteSeries.RestrictionLemma.0.GRH.IsTwoFactor.laplace_method._proof_1_5
+          _private.LeanPool.GeneralizedRiemannHypothesis.New.SiegelWeil.DescentsVanishPlanes.0.GRH.eq_zero_of_heckePolyOp_eq_zero._proof_1_15
+          END
+          SCAN_LIMIT=0 /usr/bin/time -v lake env lean -j1 --tstack=100000 --run scripts/Scan.lean 2>&1 | tee scanner.log
+          cat scan.log
       - name: Retain diagnostics
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

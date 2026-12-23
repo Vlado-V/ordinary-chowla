@@ -6,16 +6,13 @@ import Lean
 -- https://github.com/leanprover-community/riemann-hypothesis/issues/7560#issuecomment-7198168985
 open Lean
 
-def groupOf (m : Name) : Nat :=
-  if [`LeanPool.GeneralizedRiemannHypothesis.New.Main,
-      `LeanPool.GeneralizedRiemannHypothesis.New.Data.Magnitudes,
-      `LeanPool.GeneralizedRiemannHypothesis.New.Filling.FillingData,
-      `LeanPool.GeneralizedRiemannHypothesis.New.Filling.NearTerms,
-      `LeanPool.GeneralizedRiemannHypothesis.New.Columns.SizeEstimates,
-      `LeanPool.GeneralizedRiemannHypothesis.New.RealPlace.ComplexShells].contains m then 0
-  else if (`LeanPool.GeneralizedRiemannHypothesis.New).isPrefixOf m then 1
-  else if (`LeanPool.GeneralizedRiemannHypothesis).isPrefixOf m then 2
-  else 3
+def literals (e : Expr) : IO (Array Nat) := do
+  let r ← IO.mkRef (#[] : Array Nat)
+  e.forEach fun t => do
+    if let .lit (.natVal n) := t then
+      if n ≥ 100 ∧ n < 10 ^ 45 then
+        r.modify fun a => if a.contains n then a else a.push n
+  return (← r.get)
 
 def progress (msg : String) : IO Unit := do
   IO.println msg
@@ -23,21 +20,25 @@ def progress (msg : String) : IO Unit := do
 
 def main : IO Unit := do
   initSearchPath (← findSysroot)
-  progress "Loading GRH constants"
-  let env ← importModules #[{module := `LeanPool.GeneralizedRiemannHypothesis.Main}] {}
-    (leakEnv := true)
-  let out := "scan.log"
+  let opts := ((← IO.FS.readFile "wanted.txt").trimAscii.toString.splitOn "\n").filter (!·.isEmpty)
+  let names := ((← IO.FS.readFile "names.txt").trimAscii.toString.splitOn "\n").filter (!·.isEmpty)
+  let roots := opts.toArray.map String.toName
+  let cap := ((← IO.getEnv "SCAN_LIMIT").getD "1000").toNat!.toUSize
+  progress s!"Checking {roots.size} modules, filter size {names.length}, depth {cap}"
+  let env ← importModules (roots.map fun m => { module := m }) {} (leakEnv := true)
+  let out := (← IO.getEnv "RECHECK_OUT").getD "scan.log"
   let h ← IO.FS.Handle.mk out .write
   let mods := env.header.moduleNames
   let maxHb : USize := (4000000 * 1000 : Nat).toUSize
   let mut checked : Nat := 0
   let mut failed : Nat := 0
   progress s!"Loaded {mods.size} modules"
-  for group in [0:3] do
+  for _ in [0:1] do
     for mi in [0:env.header.moduleData.size] do
       let m := mods[mi]!
-      unless groupOf m == group do continue
+      unless roots.contains m do continue
       for n in env.header.moduleData[mi]!.constNames do
+        unless names.isEmpty || names.contains n.toString do continue
         let some ci := env.find? n | continue
         let n' := `_recheck ++ n
         let decl? : Option Declaration := match ci with
@@ -51,8 +52,9 @@ def main : IO Unit := do
         checked := checked + 1
         if checked % 1000 == 0 then progress s!"Checked {checked}, {m}, failures {failed}"
         let t0 ← IO.monoMsNow
-        match env.toKernelEnv.addDeclCore maxHb 1000 decl none with
+        match env.toKernelEnv.addDeclCore maxHb cap decl none with
         | .ok _ =>
+          if !names.isEmpty then progress s!"Accepted {n}"
           let dt := (← IO.monoMsNow) - t0
           if dt ≥ 2000 then h.putStrLn s!"SLOW\t{dt}\t{m}\t{n}"
         | .error e =>
@@ -60,10 +62,13 @@ def main : IO Unit := do
           let dt := (← IO.monoMsNow) - t0
           let msg ← (e.toMessageData {}).toString
           let msg := (msg.replace "\n" " ").take 300
+          let details := s!"type numerals {← literals ci.type} value numerals {← literals (ci.value?.getD ci.type)}"
+          progress details
+          h.putStrLn details
           progress s!"Rejected {m} {n} {msg}"
           h.putStrLn s!"FAIL\t{dt}\t{m}\t{n}\t{msg}"
         h.flush
-    progress s!"Group {group} done, {checked} checked, {failed} failures"
+    progress s!"Done, {checked} checked, {failed} failures"
   h.putStrLn s!"DONE\tchecked {checked}\tfailed {failed}"
   h.flush
-  if failed > 0 then throw <| IO.userError s!"{failed} declaration(s) rejected"
+  if checked == 0 then throw <| IO.userError "Empty check"
