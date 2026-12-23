@@ -37,28 +37,16 @@ jobs:
           lake exe cache get
 
 
-      - name: Restore grh build from 289ff3361b
+      - name: Restore grh build from d25956241f
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           repo=Vlado-V/ordinary-chowla
-          test "$(gh run view 51329899268 --repo "$repo" --json headSha --jq .headSha)" = "289ff3361bff0ff0d3f3aa886d2c2df3238325ec"
-          gh run download 51329899268 --repo "$repo" -n build-grh
+          test "$(gh run view 51349848772 --repo "$repo" --json headSha --jq .headSha)" = "d25956241f1d95e8bd9050bc47a7bd4759e24367"
+          gh run download 51349848772 --repo "$repo" -n build-grh
           tar --zstd -xf build-grh.tar.zst
           rm build-grh.tar.zst
-      - name: Focus the incremental scan on the modules being rebuilt
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          compiled=Path('.lake/build/lib/lean')
-          roots=[p for p in Path('LeanPool/GeneralizedRiemannHypothesis').rglob('*.lean') if not (compiled/p.with_suffix('.olean')).exists()]
-          print('Missing modules',len(roots))
-          names=['.'.join(p.with_suffix('').parts) for p in sorted(roots)]
-          scan=Path('scripts/Scan.lean')
-          pred=' ||\n    '.join('m == `'+n for n in names)
-          scan.write_text(scan.read_text().replace('  let r := m.getRoot\n  r == `LeanPool || r == `Solution','  '+(pred or 'false')))
-          PY
       - name: Compile compact GRH
         run: |
           set -o pipefail
@@ -99,7 +87,7 @@ jobs:
           s.write_text(''.join('import '+'.'.join(f.relative_to(fs).with_suffix('').parts)+'\n' for f in sorted(roots))+s.read_text().split('\n',1)[1])
           PY
           fi
-          RECHECK_OUT=scan.log /usr/bin/time -v lake env lean -DmaxHeartbeats=4000000 --tstack=400000 scripts/Scan.lean 2>&1 | tee scanner.log
+          RECHECK_OUT=scan.log /usr/bin/time -v lake env lean -DmaxHeartbeats=16000000 --tstack=160000 scripts/Scan.lean 2>&1 | tee scanner.log
           tail -10 scan.log
       - name: Retain diagnostics
         if: always()

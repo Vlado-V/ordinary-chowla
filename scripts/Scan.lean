@@ -43,8 +43,9 @@ run_cmd liftTermElabM do
         | _ => none
       let some decl := decl? | continue
       checked := checked + 1
+      if checked % 2000 == 0 then IO.println s!"checked {checked} at {m}"
       let t0 ← IO.monoMsNow
-      match env.toKernelEnv.addDeclCore maxHb 0 decl none with
+      match env.toKernelEnv.addDeclCore maxHb 1000 decl none with
       | .ok _ =>
         let dt := (← IO.monoMsNow) - t0
         if dt ≥ 2000 then h.putStrLn s!"SLOW\t{dt}\t{m}\t{n}"
@@ -53,6 +54,7 @@ run_cmd liftTermElabM do
         let dt := (← IO.monoMsNow) - t0
         let msg ← (e.toMessageData {}).toString
         let msg := (msg.replace "\n" " ").take 300
+        IO.println s!"rejected {m} {n} {msg}"
         h.putStrLn s!"FAIL\t{dt}\t{m}\t{n}\t{msg}"
       h.flush
   h.putStrLn s!"DONE\tchecked {checked}\tfailed {failed}"

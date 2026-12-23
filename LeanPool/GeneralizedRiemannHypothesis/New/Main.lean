@@ -189,8 +189,8 @@ lemma eventually_primeError_le_rpow (P : Parameters) {ε : ℝ} (h : 0 < ε / 6 
       (-D.logX) := by grw [star_inequality, w, ← hwindow]
     -- the first term is `f log⁵ b / (m #thick) ≤ φ(N₀) log⁶ b / √x`, and `log b = x ^ ε`
     _ ≤ _ := D'.le_of_hasLogBound (by
-      simp only [D', Bool.false_eq_true, ↓reduceIte, Nat.cast_zero, Nat.cast_one,
-        Nat.cast_ofNat, ← max_add_add_right, max_lt_iff]
+      simp only [D', Bool.false_eq_true, ↓reduceIte, Nat.cast_ofNat, ← max_add_add_right,
+        max_lt_iff]
       constructor <;> linarith only [(Data.c_ge (P := P)).1, D.scale_small.1,
         D.scale_small.2.1, e])
 

@@ -185,7 +185,9 @@ instance : HasLogBound D u D.r (5 * D.logX + ite u 3 0) := .of_mem_Icc _ _ D.r_m
 
 instance : D.HasLogUpper P.c D.logB.log := by grind [scale_small]
 
-lemma le_m : 10000 ≤ D.m := D.nat_le_of_hasLogBound
+lemma le_m : 10000 ≤ D.m := D.nat_le_of_hasLogBound (by
+  norm_num
+  linarith only [(c_ge (P := P)).1, D.scale.1, D.scale.2.1])
 
 @[grind! .] lemma r_add : D.r + 1 = D.k + D.m := (Nat.sub_add_cancel D.nat_le_of_hasLogBound).symm
 
