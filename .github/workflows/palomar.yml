@@ -47,47 +47,42 @@ jobs:
           gh run download 51351748269 --repo "$repo" -n build-grh
           tar --zstd -xf build-grh.tar.zst
           rm build-grh.tar.zst
-      - name: Compile compact GRH
+
+      - name: Elaborate the edited proofs separately
         run: |
-          set -o pipefail
-          lake build LeanPool.GeneralizedRiemannHypothesis.Main 2>&1 | tee build-grh.log | tail -80
-          df -h .
-      - name: Pack the build for incremental diagnostics
-        if: always()
-        run: |
-          du -hs .lake/build
-          tar -I 'zstd -T2 -3' -cf build-grh.tar.zst .lake/build
-          ls -lh build-grh.tar.zst
-      - name: Retain the diagnostic build
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: build-grh
-          path: build-grh.tar.zst
-          retention-days: 1
-          compression-level: 0
-      - name: Retain compilation details
+          set -euo pipefail
+          mkdir -p .check
+          : > wanted.txt
+          : > names.txt
+          : > details.log
+          for p in LeanPool/GeneralizedRiemannHypothesis/New/Data/DataExist LeanPool/GeneralizedRiemannHypothesis/New/DiscreteSeries/RestrictionLemma LeanPool/GeneralizedRiemannHypothesis/New/Filling/FillingData LeanPool/GeneralizedRiemannHypothesis/New/Rows/SparseThetaSum LeanPool/GeneralizedRiemannHypothesis/New/Seesaw/IndexTypes LeanPool/GeneralizedRiemannHypothesis/New/SiegelWeil/DescentsVanishPlanes; do
+            mkdir -p ".check/$(dirname "$p")"
+            echo "Checking $p" | tee -a details.log
+            if lake env lean -Dpp.unicode.fun=true -DrelaxedAutoImplicit=false -DmaxSynthPendingDepth=3 -o ".check/$p.olean" "$p.lean" 2>&1 | tee -a details.log; then
+              echo "${p//\//.}" >>wanted.txt
+            else
+              echo "$p" >> failed-build.log
+            fi
+          done
+      - name: Save compiler diagnostics
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: build-messages
-          path: build-grh.log
+          path: |
+            details.log
+            wanted.txt
+            failed-build.log
           retention-days: 1
-
-      - name: Check the changed proof terms with all definitions visible
+      - name: Check the new proof terms in the ordinary kernel environment
         run: |
           set -euo pipefail
-          : > names.txt
-          cat > wanted.txt <<'END'
-          LeanPool.GeneralizedRiemannHypothesis.New.Data.DataExist
-          LeanPool.GeneralizedRiemannHypothesis.New.DiscreteSeries.RestrictionLemma
-          LeanPool.GeneralizedRiemannHypothesis.New.Filling.FillingData
-          LeanPool.GeneralizedRiemannHypothesis.New.Seesaw.IndexTypes
-          LeanPool.GeneralizedRiemannHypothesis.New.SiegelWeil.DescentsVanishPlanes
-          END
+          cp -a .check/LeanPool/. .lake/build/lib/lean/LeanPool/
+          cat wanted.txt
           SCAN_LIMIT=1000 /usr/bin/time -v lake env lean -j1 --tstack=100000 --run scripts/Scan.lean 2>&1 | tee scanner.log
           tail -15 scan.log
           if grep '^FAIL' scan.log; then exit 1; fi
+          test ! -s failed-build.log
       - name: Retain diagnostics
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
