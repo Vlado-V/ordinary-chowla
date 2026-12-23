@@ -1,4 +1,12 @@
-import LeanPool.GeneralizedRiemannHypothesis.Main
+import LeanPool.OrdinaryChowla.Terminal.Proof
+import LeanPool.OrdinaryChowla.Minimax.Complete
+import LeanPool.OrdinaryChowla.Direct.Main
+import LeanPool.OrdinaryChowla.Ladder.ThetaGRH
+import LeanPool.OrdinaryChowla.Targets
+import LeanPool.OrdinaryChowla.Paper.Patterns
+import LeanPool.OrdinaryChowla.Paper.IntervalComparison
+import LeanPool.OrdinaryChowla.Paper.Criterion
+import LeanPool.OrdinaryChowla.Paper.Lengths
 import Lean
 
 -- Diagnostic based on Dharmavati213's per-declaration scan.
