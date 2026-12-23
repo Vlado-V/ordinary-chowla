@@ -1,12 +1,4 @@
-import LeanPool.OrdinaryChowla.Terminal.Proof
-import LeanPool.OrdinaryChowla.Minimax.Complete
-import LeanPool.OrdinaryChowla.Direct.Main
-import LeanPool.OrdinaryChowla.Ladder.ThetaGRH
-import LeanPool.OrdinaryChowla.Targets
-import LeanPool.OrdinaryChowla.Paper.Patterns
-import LeanPool.OrdinaryChowla.Paper.IntervalComparison
-import LeanPool.OrdinaryChowla.Paper.Criterion
-import LeanPool.OrdinaryChowla.Paper.Lengths
+import LeanPool.GeneralizedRiemannHypothesis.New.Data.ScaleOriginal
 import Lean
 
 -- Diagnostic based on Dharmavati213's per-declaration scan.
@@ -20,8 +12,7 @@ Env vars: RECHECK_OUT (output file), RECHECK_SHARD / RECHECK_SHARDS (which part 
 open Lean Elab Command
 
 def isProjMod (m : Name) : Bool :=
-  let r := m.getRoot
-  r == `LeanPool || r == `Solution
+  m == `LeanPool.GeneralizedRiemannHypothesis.New.Data.ScaleOriginal
 
 run_cmd liftTermElabM do
   let env ← getEnv
@@ -52,7 +43,7 @@ run_cmd liftTermElabM do
       let some decl := decl? | continue
       checked := checked + 1
       let t0 ← IO.monoMsNow
-      match env.toKernelEnv.addDeclCore maxHb 0 decl none with
+      match env.toKernelEnv.addDeclCore maxHb 1000 decl none with
       | .ok _ =>
         let dt := (← IO.monoMsNow) - t0
         if dt ≥ 2000 then h.putStrLn s!"SLOW\t{dt}\t{m}\t{n}"
@@ -61,6 +52,7 @@ run_cmd liftTermElabM do
         let dt := (← IO.monoMsNow) - t0
         let msg ← (e.toMessageData {}).toString
         let msg := (msg.replace "\n" " ").take 300
+        IO.println s!"rejected {n}"
         h.putStrLn s!"FAIL\t{dt}\t{m}\t{n}\t{msg}"
       h.flush
   h.putStrLn s!"DONE\tchecked {checked}\tfailed {failed}"

@@ -1,8 +1,9 @@
-name: Lean 4.36 Chowla declaration diagnostic
+name: Lean 4.36 focused replay comparison
 on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   scan-declarations:
     runs-on: ubuntu-24.04
@@ -35,31 +36,48 @@ jobs:
           PY
           lake exe cache get
 
-      - name: Compile the Chowla modules shared by all GRH proof variants
+
+      - name: Restore grh build from 289ff3361b
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          set -o pipefail
-          lake build LeanPool.OrdinaryChowla.Terminal.Proof LeanPool.OrdinaryChowla.Minimax.Complete LeanPool.OrdinaryChowla.Direct.Main LeanPool.OrdinaryChowla.Ladder.ThetaGRH LeanPool.OrdinaryChowla.Targets LeanPool.OrdinaryChowla.Paper.Patterns LeanPool.OrdinaryChowla.Paper.IntervalComparison LeanPool.OrdinaryChowla.Paper.Criterion LeanPool.OrdinaryChowla.Paper.Lengths 2>&1 | tee build-chowla.log | tail -80
-          df -h .
-      - name: Pack the build for incremental diagnostics
-        if: always()
+          set -euo pipefail
+          repo=Vlado-V/ordinary-chowla
+          test "$(gh run view 51329899268 --repo "$repo" --json headSha --jq .headSha)" = "289ff3361bff0ff0d3f3aa886d2c2df3238325ec"
+          gh run download 51329899268 --repo "$repo" -n build-grh
+          tar --zstd -xf build-grh.tar.zst
+          rm build-grh.tar.zst
+
+      - name: Report the first failed files
         run: |
-          du -hs .lake/build
-          tar -I 'zstd -T2 -4' -cf build-chowla.tar.zst .lake/build/lib/lean/LeanPool/OrdinaryChowla .lake/build/ir/LeanPool/OrdinaryChowla
-          ls -lh build-chowla.tar.zst
-      - name: Retain the diagnostic build
+          python3 scripts/inspect-missing.py | tee missing.log
+          while read -r f; do
+            echo "$f" | tee -a details.log
+            lake env lean "$f" 2>&1 | tee -a details.log || true
+          done < frontier.txt
+      - name: Save compiler output
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: build-chowla
-          path: build-chowla.tar.zst
+          name: build-messages
+          path: '*.log'
           retention-days: 1
-          compression-level: 0
-      - name: Check Chowla declarations with all definitions visible
+      - name: Compile the original and revised scale proofs against identical dependencies
         run: |
-          set -o pipefail
-          RECHECK_OUT=scan.log /usr/bin/time -v lake env lean -DmaxHeartbeats=4000000 --tstack=400000 scripts/Scan.lean 2>&1 | tee scanner.log
-          tail -10 scan.log
-      - name: Retain diagnostics
+          set -euxo pipefail
+          mod=LeanPool.GeneralizedRiemannHypothesis.New.Data.Magnitudes
+          prefix="LeanPool/GeneralizedRiemannHypothesis/New/Data"
+          bin=".lake/build/lib/lean/$prefix"
+          mkdir -p "$bin"
+          git show dfc8d4dcd434764624c6f05a3c4e3f451b1c1298:"$prefix/Magnitudes.lean" > "$prefix/ScaleOriginal.lean"
+          cp "$prefix/Magnitudes.lean" "$prefix/ScaleRevision.lean"
+          for v in ScaleOriginal ScaleRevision; do
+            lake env lean -o "$bin/$v.olean" "$prefix/$v.lean" 2>&1 | tee "$v-build.log"
+            sed "s/ScaleOriginal/$v/g" scripts/Scan.lean > "Check$v.lean"
+            RECHECK_OUT="$v-scan.log" lake env lean -DmaxHeartbeats=4000000 --tstack=160000 "Check$v.lean" 2>&1 | tee "$v.log"
+            cat "$v-scan.log"
+          done
+      - name: Save comparison details
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
