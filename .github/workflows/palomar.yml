@@ -6,6 +6,10 @@ permissions:
   actions: read
 jobs:
   scan-declarations:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     steps:
@@ -48,33 +52,25 @@ jobs:
           tar --zstd -xf build-grh.tar.zst
           rm build-grh.tar.zst
 
-      - name: Test the flagged declarations with the replay limit
+
+      - name: Replay small module groups in separate processes
+        env:
+          SCAN_PART: ${{ matrix.part }}
         run: |
-          set -eo pipefail
-          cat >wanted.txt <<'END'
-          LeanPool.GeneralizedRiemannHypothesis.New.Data.DataExist
-          LeanPool.GeneralizedRiemannHypothesis.New.DiscreteSeries.RestrictionLemma
-          LeanPool.GeneralizedRiemannHypothesis.New.Filling.FillingData
-          LeanPool.GeneralizedRiemannHypothesis.New.Seesaw.IndexTypes
-          LeanPool.GeneralizedRiemannHypothesis.New.SiegelWeil.DescentsVanishPlanes
-          END
-          cat >names.txt <<'END'
-          _private.LeanPool.GeneralizedRiemannHypothesis.New.Filling.FillingData.0.GRH.Data.filling._proof_41
-          _private.LeanPool.GeneralizedRiemannHypothesis.New.Seesaw.IndexTypes.0.GRH.Data.logLevelTarget_mem_Icc._proof_1_12
-          _private.LeanPool.GeneralizedRiemannHypothesis.New.Seesaw.IndexTypes.0.GRH.Data.hasLogBound_varpi._proof_40
-          _private.LeanPool.GeneralizedRiemannHypothesis.New.Seesaw.IndexTypes.0.GRH.Data.instHasLogBoundBigOmegaSIteRealEqBoolTrueOfNatHMulNegLogX._proof_3
-          _private.LeanPool.GeneralizedRiemannHypothesis.New.Seesaw.IndexTypes.0.GRH.Data.logLevelTarget_mem_Icc._proof_1_15
-          _private.LeanPool.GeneralizedRiemannHypothesis.New.Data.DataExist.0.GRH.exists_data._proof_1_77
-          _private.LeanPool.GeneralizedRiemannHypothesis.New.Data.DataExist.0.GRH.exists_data._proof_1_83
-          _private.LeanPool.GeneralizedRiemannHypothesis.New.DiscreteSeries.RestrictionLemma.0.GRH.IsTwoFactor.laplace_method._proof_1_5
-          _private.LeanPool.GeneralizedRiemannHypothesis.New.SiegelWeil.DescentsVanishPlanes.0.GRH.eq_zero_of_heckePolyOp_eq_zero._proof_1_15
-          END
-          SCAN_LIMIT=0 /usr/bin/time -v lake env lean -j1 --tstack=100000 --run scripts/Scan.lean 2>&1 | tee scanner.log
-          cat scan.log
+          set -euo pipefail
+          : > names.txt
+          python3 scripts/split-scan.py "$SCAN_PART"
+          for src in batch-*.txt; do
+            cp "$src" wanted.txt
+            echo "Starting $src"
+            RECHECK_OUT="$src.log" /usr/bin/time -f '%E elapsed %M KiB' lake env lean -j1 --tstack=96000 --run scripts/Scan.lean 2>&1 | tee -a scanner.log
+            tail -2 "$src.log"
+          done
+          if grep '^FAIL' batch-*.log; then exit 1; fi
       - name: Retain diagnostics
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: scan-logs
+          name: scan-logs-${{ matrix.part }}
           path: '*.log'
           retention-days: 1
