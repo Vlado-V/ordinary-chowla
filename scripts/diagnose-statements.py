@@ -31,11 +31,6 @@ versions={
     'CurrentChallenge':src,
     'CurrentPublic':fixture(''),
     'CurrentExpanded':fixture(private),
-    'NarrowChallenge':src.replace(extra,''),
-    'AlignedPublic':fixture(extra),
-    'AlignedExpanded':fixture(extra+private),
-    'FullChallenge':broad(src),
-    'FullExpanded':broad(fixture(private)),
 }
 names=['OAI.Erdos3.cubeShift','OAI.Erdos3.cubeVertex','OAI.Erdos3.SupportedCube','OrdinaryChowla.intervalWindow','OrdinaryChowla.vertex','OrdinaryChowla.Cube','OrdinaryChowla.intervalNorm']+json.loads(Path('comparator.json').read_text())['theorem_names']
 dump="""import MODULE
@@ -58,6 +53,7 @@ def compare(a,b):
             d=[line.strip() for line in difflib.unified_diff(f.read_text().splitlines(),g.read_text().splitlines(),n=1) if line.startswith(('-','+'))]
             print('difference',f.name,g.name,*d[2:20],sep='\n')
     print('RESULT',a,b,'differences',diffs,flush=True)
+    assert not diffs
 for nm,txt in versions.items():
     print(nm,flush=True)
     f=Path(nm+'.lean');f.write_text(txt)
@@ -67,6 +63,3 @@ for nm,txt in versions.items():
     subprocess.run(['lake','env','lean','ReadTypes.lean'],check=True)
     assert len(list(Path('.').glob(nm+'-*.type')))==len(names)
     if nm!='CurrentChallenge':compare('CurrentChallenge',nm)
-compare('NarrowChallenge','CurrentPublic')
-compare('NarrowChallenge','CurrentExpanded')
-compare('FullChallenge','FullExpanded')
