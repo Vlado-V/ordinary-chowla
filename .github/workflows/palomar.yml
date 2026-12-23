@@ -1,16 +1,17 @@
-name: Lean 4.36 statement diagnostics
+name: Lean 4.36 direct kernel diagnostic
 on:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  compare-types:
+  replay-export:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Get the pinned Lean toolchain
         run: |
           curl -fsSL --retry 4 https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
@@ -19,7 +20,7 @@ jobs:
           tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP/toolchain" --strip-components=1
           rm "$RUNNER_TEMP/lean.tar.zst"
           echo "$RUNNER_TEMP/toolchain/bin" >> "$GITHUB_PATH"
-      - name: Get pinned dependencies and build the interval definitions
+      - name: Get pinned dependencies
         run: |
           lean --version
           df -h .
@@ -33,7 +34,43 @@ jobs:
                   subprocess.run(['git',*args],cwd=dest,check=True)
           PY
           lake exe cache get
-          lake build LeanPool.OrdinaryChowla.Paper.Interval
+      - name: Build the exact unconditional Solution
+        run: |
+          set -o pipefail
+          git diff --exit-code dfc8d4dcd434764624c6f05a3c4e3f451b1c1298 HEAD -- '*.lean' 'lake*' lean-toolchain comparator.json
+          lake build Solution 2>&1 | tee build.log | tail -50
           df -h .
-      - name: Compare raw Lean types and definition bodies only, with several sets of imports
-        run: python3 scripts/diagnose-statements.py
+      - name: Export the five declarations and Lean primitives
+        run: |
+          readarray -t thms < <(jq -r '.theorem_names[]' comparator.json)
+          readarray -t axioms < <(jq -r '.permitted_axioms[]' comparator.json)
+          /usr/bin/time -v lake env leanexport Solution -- \
+            Quot Quot.mk Quot.lift Quot.ind "${thms[@]}" "${axioms[@]}" \
+            Nat.add Nat.sub Nat.mul Nat.pow Nat.gcd Nat.div Nat.mod Nat.beq Nat.ble \
+            Nat.land Nat.lor Nat.xor Nat.shiftLeft Nat.shiftRight String.ofList Char.ofNat \
+            List eagerReduce Nat String String.mk Char optParam autoParam semiOutParam outParam > Solution.export
+          wc -lc Solution.export
+          sha256sum Solution.export
+          zstd -T2 -3 Solution.export
+      - name: Save the public proof export for diagnosis
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: kernel-diagnostic
+          path: Solution.export.zst
+          retention-days: 1
+          compression-level: 0
+      - name: Run the bundled Lean checker with error output enabled
+        run: |
+          set -o pipefail
+          ulimit -s
+          free -h
+          /usr/bin/time -v leanchecker --from-export Solution.export 2>&1 | tee kernel.log
+      - name: Retain checker diagnostics
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: kernel-log
+          retention-days: 1
+          path: |
+            kernel.log
+            build.log
