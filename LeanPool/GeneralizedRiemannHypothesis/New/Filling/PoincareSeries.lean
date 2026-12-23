@@ -10,6 +10,8 @@ public import LeanPool.GeneralizedRiemannHypothesis.New.Filling.AmplitudeSums
 public import LeanPool.GeneralizedRiemannHypothesis.New.Seesaw.GradingsOfY
 
 -- Adapted for Lean Pool from lsernau/grh-lean, compact edition (72fead1).
+-- Modified for Ordinary Chowla using qobilidop's matrix identity in
+-- https://github.com/leanprover-community/riemann-hypothesis/pull/9799.
 
 /-! Set-up for this proof: dictionaries between two encodings of the same objects.
 
@@ -82,7 +84,10 @@ lemma realHomeo_mul g' : X.realHomeo (g * g').1 =
   S.adelicToInf (X.adelicEquiv g) * X.realHomeo g'.1 := by
   ext : 2
   change _ * (_ * _) = _ * (_ * (_ * _))
-  simp [adelicToInf, adelicEquiv, U.map, U.conj, Space.toRatCoords]; rfl
+  -- State the matrix identity first so the kernel need not compare two different
+  -- presentations of the unitary group when replaying the simplification.
+  have hconj : (X.adelicEquiv g).1 = V.x * (_root_.GRH.G.toUnitary g).1 * V.x⁻¹ := rfl
+  simp [adelicToInf, U.map, U.conj, hconj] <;> rfl
 
 /-- The isomorphism g ↦ η⁻¹(x_f g x_f⁻¹)η from the standard finite adelic unitary group onto
 that of S, written in the lattice basis; x_f is the finite point of V. -/

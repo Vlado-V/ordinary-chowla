@@ -29,7 +29,7 @@ def main : IO Unit := do
   let out := (← IO.getEnv "RECHECK_OUT").getD "scan.log"
   let h ← IO.FS.Handle.mk out .write
   let mods := env.header.moduleNames
-  let maxHb : USize := (4000000 * 1000 : Nat).toUSize
+  let maxHb := ((← IO.getEnv "CHECK_BUDGET").getD "12000000").toNat!.toUSize
   let mut checked : Nat := 0
   let mut failed : Nat := 0
   progress s!"Loaded {mods.size} modules"
@@ -51,12 +51,13 @@ def main : IO Unit := do
         let some decl := decl? | continue
         checked := checked + 1
         if checked % 1000 == 0 then progress s!"Checked {checked}, {m}, failures {failed}"
+        progress s!"Inspect {checked} {m} {n}"
         let t0 ← IO.monoMsNow
         match env.toKernelEnv.addDeclCore maxHb cap decl none with
         | .ok _ =>
           if !names.isEmpty then progress s!"Accepted {n}"
           let dt := (← IO.monoMsNow) - t0
-          if dt ≥ 2000 then h.putStrLn s!"SLOW\t{dt}\t{m}\t{n}"
+          if dt ≥ 500 then h.putStrLn s!"SLOW\t{dt}\t{m}\t{n}"
         | .error e =>
           failed := failed + 1
           let dt := (← IO.monoMsNow) - t0

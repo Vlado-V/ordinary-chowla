@@ -1,11 +1,11 @@
-name: Lean 4.36 default kernel on Linux
+name: Profile compact GRH proof costs on Lean 4.36
 on:
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
 jobs:
-  replay-export:
+  scan-declarations:
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     steps:
@@ -21,40 +21,84 @@ jobs:
           tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP/toolchain" --strip-components=1
           rm "$RUNNER_TEMP/lean.tar.zst"
           echo "$RUNNER_TEMP/toolchain/bin" >> "$GITHUB_PATH"
+      - name: Get pinned dependencies
+        run: |
+          lean --version
+          df -h .
+          python3 - <<'PY'
+          import json,subprocess
+          from pathlib import Path
+          for pkg in json.load(open('lake-manifest.json'))['packages']:
+              dest = Path('.lake/packages')/pkg['name']
+              dest.mkdir(exist_ok=True,parents=True)
+              for args in [['init','-q'],['remote','add','origin',pkg['url']],['fetch','--depth','1','-q','origin',pkg['rev']],['checkout','-q','--detach',pkg['rev']]]:
+                  subprocess.run(['git',*args],cwd=dest,check=True)
+          PY
+          lake exe cache get
 
-      - name: Restore the exact export that passed con-ron
+
+      - name: Restore grh build from 70af90fe31
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           repo=Vlado-V/ordinary-chowla
-          test "$(gh run view 51366969864 --repo "$repo" --json headSha --jq .headSha)" = "5e497f285723f6e752bee3a8c48eb522ca980b3d"
-          git diff --exit-code 5e497f285723f6e752bee3a8c48eb522ca980b3d -- LeanPool Solution.lean Challenge.lean comparator.json lakefile.toml lake-manifest.json lean-toolchain
-          gh run download 51366969864 --repo "$repo" -n kernel-diagnostic
-          zstd -d Solution.export.zst
-          echo "5d8aaa79079e935bbc79fac08089aca70bb7fa81d700e41e746eecafa97faf0e  Solution.export" | sha256sum -c -
-          lean --version
-      - name: Reserve temporary swap on the disposable hosted VM
+          test "$(gh run view 51365804449 --repo "$repo" --json headSha --jq .headSha)" = "70af90fe31fcdbcb5710a97ec4a4bb0c288f5f54"
+          gh run download 51365804449 --repo "$repo" -n build-grh
+          tar --zstd -xf build-grh.tar.zst
+          rm build-grh.tar.zst
+
+
+      - name: Isolate individual proof costs in the three interrupted groups
         run: |
           set -euo pipefail
-          df -h .
-          swap="$RUNNER_TEMP/replay.swap"
-          test "$(df -k "$RUNNER_TEMP"|tail -1|awk '{print $4}')" -gt 36000000
-          install -m 600 /dev/null "$swap"
-          fallocate -l 20G "$swap"
-          sudo mkswap "$swap"
-          sudo swapon "$swap"
-          free -h
-      - name: Run the unmodified default kernel on all declarations
+          python3 - <<'PYEOF'
+          from pathlib import Path
+          root = 'LeanPool.GeneralizedRiemannHypothesis.'
+          mods = sorted('.'.join(p.with_suffix('').parts) for p in Path('LeanPool/GeneralizedRiemannHypothesis').rglob('*.lean'))
+          groups = [('New.Filling.BoxPartition','New.Filling.Setup',23),('New.Seesaw.IndexTypes','New.Selmer.TwistTheorem',43),('Lib.Adelic.Unitary.SpaceBasic','Lib.ClassField.Grunwald.Grunwald',44)]
+          for i,(first,last,n) in enumerate(groups):
+              batch = [m for m in mods if root+first <= m <= root+last]
+              assert len(batch)==n
+              Path(f'profile-{i}.txt').write_text('\n'.join(batch)+'\n')
+          PYEOF
+          for budget in 12000000 75000000; do
+            for src in profile-*.txt; do
+              cp "$src" wanted.txt
+              : > names.txt
+              if [ "$budget" -gt 12000000 ]; then
+                if [ ! -s "$src.12000000.names" ]; then continue; fi
+                cp "$src.12000000.names" names.txt
+              fi
+              output="$src.$budget.log"
+              echo "Profiling $src at $budget kernel allocations"
+              CHECK_BUDGET="$budget" SCAN_LIMIT=1000 RECHECK_OUT="$output" /usr/bin/time -v lake env lean -j1 --tstack=98000 --run scripts/Scan.lean 2>&1 | tee "$src.$budget.progress"
+              tail -1 "$output"
+              awk -F '\t' '$1=="FAIL"{print $4}' "$output" > names.txt
+              if [ ! -s names.txt ]; then continue; fi
+              cp names.txt "$src.$budget.names"
+              wc -l names.txt
+              head -12 names.txt
+            done
+          done
+      - name: Measure the explicit matrix identity against the original proof
+        if: always()
         run: |
           set -euo pipefail
-          ulimit -s
-          /usr/bin/time -v leanchecker --from-export Solution.export 2>&1 | tee kernel.log
-          grep -Fxq 'Lean default kernel accepts the solution' kernel.log
-      - name: Save checker output
+          module=LeanPool.GeneralizedRiemannHypothesis.New.Filling.PoincareSeries
+          src=${module//.//}
+          echo "$module" > wanted.txt
+          echo "GRH.Filling.Fits.realHomeo_mul" > names.txt
+          CHECK_BUDGET=12000000 SCAN_LIMIT=1000 RECHECK_OUT=profile-original.log lake env lean -j1 --tstack=98000 --run scripts/Scan.lean 2>&1 | tee profile-original.progress
+          mkdir -p ".trial/$(dirname "$src")"
+          lake env lean -Dpp.unicode.fun=true -DrelaxedAutoImplicit=false -DmaxSynthPendingDepth=3 -o ".trial/$src.olean" "$src.lean" 2>&1 | tee profile-compile.log
+          cp -a .trial/LeanPool/. .lake/build/lib/lean/LeanPool/
+          CHECK_BUDGET=12000000 SCAN_LIMIT=1000 RECHECK_OUT=profile-proposed.log lake env lean -j1 --tstack=98000 --run scripts/Scan.lean 2>&1 | tee profile-proposed.progress
+          if grep '^FAIL' profile-proposed.log; then exit 1; fi
+      - name: Retain the timing results and exact names
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: kernel-log
+          name: scan-logs
           retention-days: 1
-          path: kernel.log
+          path: profile-*
