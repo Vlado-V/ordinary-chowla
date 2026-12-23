@@ -10,6 +10,7 @@ public import LeanPool.GeneralizedRiemannHypothesis.New.DiscreteSeries.TwoFactor
 public import LeanPool.GeneralizedRiemannHypothesis.Lib.Weil.DualPair.ModularDataDecay
 
 -- Adapted for Lean Pool from lsernau/grh-lean, compact edition (72fead1).
+-- Modified for Ordinary Chowla to avoid reducing large real numerals during kernel replay.
 
 /-! Discrete series coefficients near 1 and explicitly large Bessel functions. Near 1 a discrete
 series coefficient of U(p,q) is an explicit phase times a real factor in [0,1], with uniform error,
@@ -188,7 +189,8 @@ lemma IsTwoFactor.laplace_method {n m X S} [Fintype n] [Fintype m] [Fintype X] [
   ∀ s, ‖(subOnePair j s).1‖ ≤ 1 → ‖(j s).2.1.1‖ ≤ β + 1) : ν.real {s | ‖(subOnePair j s).1‖ ≤ 1} ≤
   β ^ (20 * (card n + card m) ^ 2) * ‖∫ s, l.laplaceIntegrand k j φ s ∂ν‖ := by
   obtain ⟨b : 16 ≤ β, a : 1 ≤ β.log⟩ := by bound,
-    by grind [le_log_iff_exp_le, exp_one_lt_d9], hj.1, one_le_cast_card n, one_le_cast_card m
+    (Real.le_log_iff_exp_le (by linarith only [hβ])).2
+      (by linarith only [Real.exp_one_lt_d9, hβ]), hj.1, one_le_cast_card n, one_le_cast_card m
   have hb := measure_ball_le_covering ν ((U.sum (signMatrix_sum ..)).comp j) 1 (by bound :
     _ ≤ 200 * β ^ 5) (by bound : _ ≤ β + 1) (by field_simp; nlinarith : _ ≤ β ^ 8)
   simp only [U.sum, MonoidHom.coe_comp, Function.comp_apply, MonoidHom.codRestrict_apply,

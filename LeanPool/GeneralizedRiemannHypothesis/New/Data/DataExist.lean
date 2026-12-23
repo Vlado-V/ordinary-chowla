@@ -10,6 +10,7 @@ public import LeanPool.GeneralizedRiemannHypothesis.New.Endgame.OneSidedCriterio
 public import LeanPool.GeneralizedRiemannHypothesis.New.Seesaw.IndexTypes
 
 -- Adapted for Lean Pool from lsernau/grh-lean, compact edition (72fead1).
+-- Modified for Ordinary Chowla to avoid reducing large real numerals during kernel replay.
 
 /-! Set-up for this proof: records of the data and parameters of this proof, names for its objects.
 
@@ -107,8 +108,10 @@ lemma exists_data P {ε : ℝ} (e0 : 0 < ε / 6) (e1 : ε < 1 / 100) : ∀ᶠ x 
   have ⟨k, k1, k2⟩ := N (2 ^ s / _) (2 ^ n) ((one_le_div W0).2 (by
     grw [pow_mul, ← le_self_pow₀, ← m2, e1] <;> bound)) (mod_cast by grind)
   set W := exp (_ * x)
+  have hW : 2 * (classNumber P.K : ℝ) + 2 ≤ W := by linarith only [h5]
   have Y i j (h : i ≤ j := by lia) : W ^ i ≤ W ^ j := by bound
   have s6 := @pow_le_of_le_log ((P.N₀ * P.d) ^ ((s + 6) * 2)) W n W0 (by
+    clear h3 h5 hf
     grw [log_pow, log_exp, ← mul_assoc, ← h, log_le_self] <;> simp [field]; grind)
   have s5 : 2 ^ s ≤ W ^ n := s6.trans' (mod_cast by gcongr <;> nlinarith only [P.lt_d, pos P.N₀])
   obtain ⟨hg, w2⟩ := hg _ (by lia) s6, Y 2 6
@@ -140,6 +143,7 @@ lemma exists_data P {ε : ℝ} (e0 : 0 < ε / 6) (e1 : ε < 1 / 100) : ∀ᶠ x 
       nlinarith only [W0]
     all_goals exact_mod_cast (hp _).pos).injective.comp
     (by simpa), by
+    clear h3 h5 hf
     simp [pow_le_iff_le_log, le_pow_iff_log_le, (hp _).pos, exp_pos]; grind, ?_, ?_⟩, ?_⟩ <;>
     try (simp [m2.le, r2.le, ← absNorm_span_eq_mul_star, ← hα, nI, nJ, hp, hN]; done)
   · simp only [log_pow, Nat.cast_ofNat, Std.le_refl, and_true]
@@ -152,8 +156,12 @@ lemma exists_data P {ε : ℝ} (e0 : 0 < ε / 6) (e1 : ε < 1 / 100) : ∀ᶠ x 
     exact ⟨by simpa only [pow_succ'] using r2.le,
       by simpa only [pow_succ'] using mul_le_mul_of_nonneg_left r1 (by norm_num : 0 ≤ (3 : ℝ))⟩
   · simp only [Set.mem_Icc, and_imp]
-    grw [← le_sqrt_of_sq_le w2]; intros
-    apply hg <;> grind
+    grw [← le_sqrt_of_sq_le w2]
+    intro U hlo hhi
+    apply hg
+    · have hW6 : W ≤ W ^ 6 := by simpa only [pow_one] using Y 1 6
+      linarith only [W0, hW6, hlo]
+    · exact hhi.trans s5
   simp only [log_pow, Nat.cast_ofNat, true_and]
   use by bound, by simp [W, field]
   grw [← t2, towerDeg, pow_add, Nat.pow_log_le_add_one]
