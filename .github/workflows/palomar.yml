@@ -1,4 +1,4 @@
-name: Lean 4.36 declaration diagnostic
+name: Lean 4.36 complete proof replay
 on:
   workflow_dispatch:
 permissions:
@@ -37,62 +37,86 @@ jobs:
           lake exe cache get
 
 
-      - name: Restore grh build from d25956241f
+      - name: Restore grh build from 2eaca095ef
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           repo=Vlado-V/ordinary-chowla
-          test "$(gh run view 51349848772 --repo "$repo" --json headSha --jq .headSha)" = "d25956241f1d95e8bd9050bc47a7bd4759e24367"
-          gh run download 51349848772 --repo "$repo" -n build-grh
+          test "$(gh run view 51351748269 --repo "$repo" --json headSha --jq .headSha)" = "2eaca095efd56a965a45822b843ffa3c14c947eb"
+          gh run download 51351748269 --repo "$repo" -n build-grh
           tar --zstd -xf build-grh.tar.zst
           rm build-grh.tar.zst
-      - name: Compile compact GRH
+
+      - name: Restore chowla build from bb22ea0320
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo=Vlado-V/ordinary-chowla
+          test "$(gh run view 51330047018 --repo "$repo" --json headSha --jq .headSha)" = "bb22ea0320cbfaffe427e8960568f2443951600a"
+          gh run download 51330047018 --repo "$repo" -n build-chowla
+          tar --zstd -xf build-chowla.tar.zst
+          rm build-chowla.tar.zst
+
+      - name: Build the joined Solution from the corrected sources
         run: |
           set -o pipefail
-          lake build LeanPool.GeneralizedRiemannHypothesis.Main 2>&1 | tee build-grh.log | tail -80
+          lake build Solution 2>&1 | tee build.log | tail -60
           df -h .
-      - name: Pack the build for incremental diagnostics
-        if: always()
+          free -h
+          cat /proc/swaps
+      - name: Print and check the axiom sets for all five results and all seven definitions
         run: |
-          du -hs .lake/build
-          tar -I 'zstd -T2 -3' -cf build-grh.tar.zst .lake/build
-          ls -lh build-grh.tar.zst
-      - name: Retain the diagnostic build
-        if: always()
+          python3 scripts/check-axioms.py
+      - name: Export the five declarations and Lean primitives
+        run: |
+          readarray -t thms < <(jq -r '.theorem_names[]' comparator.json)
+          readarray -t axioms < <(jq -r '.permitted_axioms[]' comparator.json)
+          /usr/bin/time -v lake env leanexport Solution -- \
+            Quot Quot.mk Quot.lift Quot.ind "${thms[@]}" "${axioms[@]}" \
+            Nat.add Nat.sub Nat.mul Nat.pow Nat.gcd Nat.div Nat.mod Nat.beq Nat.ble \
+            Nat.land Nat.lor Nat.xor Nat.shiftLeft Nat.shiftRight String.ofList Char.ofNat \
+            List eagerReduce Nat String String.mk Char optParam autoParam semiOutParam outParam > Solution.export
+          wc -lc Solution.export
+          sha256sum Solution.export
+          zstd -T2 -3 Solution.export
+      - name: Save the public proof export for diagnosis
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: build-grh
-          path: build-grh.tar.zst
+          name: kernel-diagnostic
+          path: Solution.export.zst
           retention-days: 1
           compression-level: 0
-      - name: Retain compilation details
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: build-messages
-          path: build-grh.log
-          retention-days: 1
-      - name: Identify each failing declaration
-        if: always()
+      - name: Check the identical export with the independent kernel pinned by Palomar
+        id: second
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 4 https://github.com/leanprover/lean4/releases/download/v4.37.0-rc2/lean-4.37.0-rc2-linux.tar.zst -o "$RUNNER_TEMP/second.tar.zst"
+          echo "21f6c1950765a2fcfd34d9925904fe0032f85ca0601df147037b38b3fe0a1ce6  $RUNNER_TEMP/second.tar.zst" | sha256sum -c -
+          tar --zstd -xOf "$RUNNER_TEMP/second.tar.zst" -- lean-4.37.0-rc2-linux/bin/con-ron > "$RUNNER_TEMP/con-ron"
+          echo "ef7244959fe53aa85dfab5ce08ae0d53c3830f24258871620c8c10957287d5de  $RUNNER_TEMP/con-ron" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/con-ron"
+          rm "$RUNNER_TEMP/second.tar.zst"
+          /usr/bin/time -v "$RUNNER_TEMP/con-ron" --jobs=3 --verified Solution.export 2>&1 | tee second.log
+      - name: Run the bundled Lean checker with error output enabled
         run: |
           set -o pipefail
-          if [[ ! -f .lake/build/lib/lean/LeanPool/GeneralizedRiemannHypothesis/Main.olean ]]; then
-            python3 - <<'PY'
-          from pathlib import Path
-          fs=Path('.lake/build/lib/lean')
-          roots=[f for f in (fs/'LeanPool/GeneralizedRiemannHypothesis').rglob('*.olean')]
-          print('Compiled GRH modules',len(roots))
-          s=Path('scripts/Scan.lean')
-          s.write_text(''.join('import '+'.'.join(f.relative_to(fs).with_suffix('').parts)+'\n' for f in sorted(roots))+s.read_text().split('\n',1)[1])
-          PY
-          fi
-          RECHECK_OUT=scan.log /usr/bin/time -v lake env lean -DmaxHeartbeats=16000000 --tstack=160000 scripts/Scan.lean 2>&1 | tee scanner.log
-          tail -10 scan.log
-      - name: Retain diagnostics
+          ulimit -s
+          free -h
+          /usr/bin/time -v leanchecker --from-export Solution.export 2>&1 | tee kernel.log
+      - name: Retain checker diagnostics
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: scan-logs
-          path: '*.log'
+          name: kernel-log
           retention-days: 1
+          path: |
+            kernel.log
+            second.log
+            build.log
+
+      - name: Require the independent check to have succeeded
+        if: always()
+        run: test "${{ steps.second.outcome }}" = success
