@@ -83,10 +83,17 @@ related_formalizations:
       in four of the five results. The new proofs discharge that premise
       while retaining the conclusions and the local equivalence.
   - id: "https://github.com/LeanPool/lean-pool/tree/cf3dae2822b58b5cf07efde9993b35e4ab8b2a11/LeanPool/GeneralizedRiemannHypothesis"
-    relationship: "builds-on"
+    relationship: "adapts"
     note: >-
       The project includes the Lean Pool proof of Dirichlet nonvanishing
       on the right of the critical line, with the principal pole excluded.
+      We adapt the proofs of auxiliary inequalities for kernel replay.
+  - id: "https://github.com/leanprover-community/riemann-hypothesis/commit/6e14ba3b8e99f1dad65559fb5125b7fd5ce0b992"
+    relationship: "builds-on"
+    note: >-
+      Dharmavati213's proof changes in the readable edition suggested using
+      weaker numerical bounds in automated exponent comparisons. We derive
+      the bounds used by the compact edition directly from its scale data.
   - id: "https://github.com/lsernau/grh-lean/tree/72fead102f663d5c7a407964a13dc0cf9d977207/grh-compact"
     relationship: "builds-on"
     note: >-

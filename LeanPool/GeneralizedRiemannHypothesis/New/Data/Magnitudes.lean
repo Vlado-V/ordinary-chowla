@@ -9,6 +9,7 @@ public import Mathlib.Data.Rat.Cast.OfScientific
 public import LeanPool.GeneralizedRiemannHypothesis.New.Data.AdmissibleData
 
 -- Adapted for Lean Pool from lsernau/grh-lean, compact edition (72fead1).
+-- Modified for Ordinary Chowla to keep arithmetic proofs small during export replay.
 
 /-! Set-up for this proof: size bookkeeping for the data of this proof.
 
@@ -46,6 +47,17 @@ lemma m_even : Even D.m := by grind [D.m_pow]
 
 attribute [grind! .] c_ge r_odd m_even
 
+/-- Weaker consequences of the scale bounds suffice for most automatic comparisons.
+Using them avoids reducing huge real numerals in the kernel when the definitions
+of real arithmetic are fully visible. See riemann-hypothesis#8358. -/
+lemma scale_small :
+    1000 * P.c ≤ log D.logB ∧ 100 * log D.logB ≤ D.logX ∧
+    1000 * D.logX ≤ D.logX₁ ∧ 1000 * D.logX₁ ≤ D.logB ∧
+    6 * log D.logX₁ ≤ log D.logB := by
+  have hc := (c_ge (P := P)).1
+  obtain ⟨hB, hX, hX₁, hB', hlog⟩ := D.scale
+  exact ⟨by linarith, hX, by linarith, by linarith, hlog⟩
+
 lemma placeClass_of_thick : ∀ σ ∈ D.thick, P.placeClass ⟨_, rfl⟩ σ = -1 :=
   D.thick_eq_neg_one_mod _ ⟨_, rfl⟩
 
@@ -63,7 +75,7 @@ variable {D} [HasLogBound D u F l] [HasLogBound D u G l']
 
 lemma HasLogBound.of_mem_Icc {l} (G H := F) [D.HasLogLower G l] [D.HasLogUpper H l'] (e :
   F ∈ Icc G H := by simp) (a : ite u (l' ≤ c)
-  (c ≤ l) := by cases u <;> grind [D.scale]) : HasLogBound D u F c := by grind [=_ exp_le_exp]
+  (c ≤ l) := by cases u <;> grind [D.scale_small]) : HasLogBound D u F c := by grind [=_ exp_le_exp]
 
 instance (priority := low) hasLogBound_natCast [NeZero A] :
   HasLogBound D u A (ite u A 0) := by grind
@@ -87,7 +99,9 @@ instance [D.HasLogLower F l] : D.HasLogUpper F⁻¹ (-l) := by grind [exp_neg]
 
 instance [D.HasLogUpper F l] [D.HasLogLower F l'] : D.HasLogLower F⁻¹ (-l) := by grind [exp_neg]
 
-instance [HasLogBound D u G⁻¹ l'] : HasLogBound D u (F / G) (l + l') := hasLogBound_mul
+instance [HasLogBound D u G⁻¹ l'] : HasLogBound D u (F / G) (l + l') := by
+  rw [div_eq_mul_inv]
+  exact hasLogBound_mul
 
 instance : HasLogBound D u (F ^ A) (A * l) := by grind [exp_nat_mul, pow_le_pow_left₀]
 
@@ -101,11 +115,11 @@ instance [HasLogBound D u (A ^ B) l] : HasLogBound D u ↑(A ^ B) l := by simpa
 
 instance [D.HasLogUpper (|F| + 1) c] : HasLogBound D u ⌈F⌉₊ (ite u c l) := by grind
 
-instance : HasLogBound D u D.logB D.logB.log := by grind [D.scale]
+instance : HasLogBound D u D.logB D.logB.log := by grind [D.scale_small]
 
-instance : HasLogBound D u D.logX₁ D.logX₁.log := by grind [D.scale]
+instance : HasLogBound D u D.logX₁ D.logX₁.log := by grind [D.scale_small]
 
-instance : D.HasLogUpper D.s D.logX₁.log := by grind [D.scale]
+instance : D.HasLogUpper D.s D.logX₁.log := by grind [D.scale_small]
 
 variable [D.HasLogUpper F l]
 
@@ -136,7 +150,7 @@ protected lemma lt_of_hasLogBound
       clear_aux_decl
       clear * - D
       repeat clear ‹_›
-      grind (splits := 99) [D.scale]) : F < G := by grind [=_ exp_lt_exp]
+      grind (splits := 99) [D.scale_small]) : F < G := by grind [=_ exp_lt_exp]
 
 /-- If |F| ≤ exp l, exp l' ≤ G and l < l', then F ≤ G. The exponents are found by instance search,
 and l < l' is by default proved from the scale conditions of the data. -/
@@ -145,21 +159,21 @@ protected lemma le_of_hasLogBound
       clear_aux_decl
       clear * - D
       repeat clear ‹_›
-      grind (splits := 99) [D.scale]) : F ≤ G := (D.lt_of_hasLogBound e).le
+      grind (splits := 99) [D.scale_small]) : F ≤ G := (D.lt_of_hasLogBound e).le
 
 lemma nat_lt_of_hasLogBound
     (e : l < l' := by
       clear_aux_decl
       clear * - D
       repeat clear ‹_›
-      grind (splits := 99) [D.scale]) : A < B := cast_lt.1 (D.lt_of_hasLogBound e)
+      grind (splits := 99) [D.scale_small]) : A < B := cast_lt.1 (D.lt_of_hasLogBound e)
 
 lemma nat_le_of_hasLogBound
     (e : l < l' := by
       clear_aux_decl
       clear * - D
       repeat clear ‹_›
-      grind (splits := 99) [D.scale]) : A ≤ B := (D.nat_lt_of_hasLogBound e).le
+      grind (splits := 99) [D.scale_small]) : A ≤ B := (D.nat_lt_of_hasLogBound e).le
 
 end
 
@@ -169,9 +183,11 @@ instance : HasLogBound D u D.m (D.logX / 2 + ite u 2 0) := .of_mem_Icc _ _ D.m_m
 
 instance : HasLogBound D u D.r (5 * D.logX + ite u 3 0) := .of_mem_Icc _ _ D.r_mem
 
-instance : D.HasLogUpper P.c D.logB.log := by grind [scale]
+instance : D.HasLogUpper P.c D.logB.log := by grind [scale_small]
 
-lemma le_m : 10000 ≤ D.m := D.nat_le_of_hasLogBound
+lemma le_m : 10000 ≤ D.m := D.nat_le_of_hasLogBound (by
+  norm_num
+  linarith only [(c_ge (P := P)).1, D.scale.1, D.scale.2.1])
 
 @[grind! .] lemma r_add : D.r + 1 = D.k + D.m := (Nat.sub_add_cancel D.nat_le_of_hasLogBound).symm
 

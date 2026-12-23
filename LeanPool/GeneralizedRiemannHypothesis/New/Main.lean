@@ -10,6 +10,7 @@ public import LeanPool.GeneralizedRiemannHypothesis.New.Data.DataExist
 public import LeanPool.GeneralizedRiemannHypothesis.New.Endgame.LongForms
 
 -- Adapted for Lean Pool from lsernau/grh-lean, compact edition (72fead1).
+-- Modified for Ordinary Chowla to compare large window bounds explicitly on replay.
 
 /-! The inequality (⋆), an upper bound for weighted non-split primes. For admissible data with
 scales x and x₁, the product formula and height bounds for twisted volumes show that the normalised
@@ -166,18 +167,32 @@ lemma eventually_primeError_le_rpow (P : Parameters) {ε : ℝ} (h : 0 < ε / 6 
     0).coprime_mul_right).exists_window_sub_mul_le (isPolar_primeError PrimeSevenModEight.mod_eight
     P.d.coprime_one_left))] with x ⟨D, _, _, l, e, H'⟩ W
   subst x; simp only [log_exp, Set.mem_preimage, ← exp_mul] at *
-  obtain := D.hasLogLower_of_le H', D.scale
+  have := D.hasLogLower_of_le H'
+  have hX : 0 < D.logX := by
+    linarith only [(Data.c_ge (P := P)).1, D.scale_small.1, D.scale_small.2.1]
+  have hwindow : D.logX ≤ 1e6 * D.logX := by linarith only [hX]
   -- move `log x₁` to a point `u` of the window where `R_{N₀} - (#tops / #thick) R₁ ≤ x ^ (-10⁶)`
-  obtain ⟨u, ⟨a, b⟩, w⟩ := W (towerDeg D.s / #D.thick) ⟨by bound, D.le_of_hasLogBound⟩
-  let D' := {D with logX₁ := u, scale := by grw [b, l] <;> grind}
+  have hratio : towerDeg D.s / (#D.thick : ℝ) ≤ exp D.logX := D.le_of_hasLogBound
+  obtain ⟨u, ⟨a, b⟩, w⟩ := W (towerDeg D.s / #D.thick)
+    ⟨by bound, hratio.trans (exp_le_exp.2 hwindow)⟩
+  have hu : u ≤ D.logX₁ := b.trans l
+  have hu0 : 0 < u := lt_of_lt_of_le (by positivity) a
+  let D' := {D with logX₁ := u, scale :=
+    ⟨D.scale.1, D.scale.2.1, a,
+      (mul_le_mul_of_nonneg_left hu (by positivity)).trans D.scale.2.2.2.1,
+      (mul_le_mul_of_nonneg_left (Real.log_le_log hu0 hu) (by positivity)).trans D.scale.2.2.2.2⟩}
   have := D'.hasLogLower_of_le H'
   calc primeError P.d P.N₀ D.x = D'.m * D'.remainder / D'.m / D'.a / #D.thick + (primeError P.d P.N₀
       D'.x₁ - towerDeg D.s / #D.thick * primeError P.d 1 D'.x₁) := by simp [remainder_eq, tops,
       card_placeClass_eq, field, HasLogBound.pos D', ne_of_gt]
     _ ≤ D'.logB ^ 2 * D'.budget / D'.m / D'.a / #D.thick + exp
-      (-(1e6 * D.logX)) := by grw [star_inequality, w]
+      (-D.logX) := by grw [star_inequality, w, ← hwindow]
     -- the first term is `f log⁵ b / (m #thick) ≤ φ(N₀) log⁶ b / √x`, and `log b = x ^ ε`
-    _ ≤ _ := D'.le_of_hasLogBound (by grind)
+    _ ≤ _ := D'.le_of_hasLogBound (by
+      simp only [D', Bool.false_eq_true, ↓reduceIte, Nat.cast_ofNat, ← max_add_add_right,
+        max_lt_iff]
+      constructor <;> linarith only [(Data.c_ge (P := P)).1, D.scale_small.1,
+        D.scale_small.2.1, e])
 
 /-- The generalised Riemann hypothesis for Dirichlet L-functions, in half-plane form: for every
 N ≥ 1 and every Dirichlet character χ mod N, L(s, χ) ≠ 0 when Re s > 1/2, the pole s = 1 of the

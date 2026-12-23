@@ -12,6 +12,7 @@ public import LeanPool.GeneralizedRiemannHypothesis.New.Filling.GramLiouville
 public import LeanPool.GeneralizedRiemannHypothesis.New.Filling.StableCells
 
 -- Adapted for Lean Pool from lsernau/grh-lean, compact edition (72fead1).
+-- Modified for Ordinary Chowla to keep arithmetic proofs small during export replay.
 
 /-! Lemmas on lattices, strong approximation, freeness and frame data used for near terms.
 
@@ -375,8 +376,20 @@ lemma mem_besselS_iff_frameImage : s ∈ besselS ↔ ∀ i a, a.1 ≤ FI.level i
     exact h i a (by rwa [level_besselFrame] at hji)
 
 lemma pow_le_tailScale {e} (h : e ≤ 10 ^ 5 * 𝔰.n ^ 9 * numInfPlaces E) : S.b ^ e ≤ S.tailScale := by
-  rify at h; grw [tailScale, ← rpow_natCast, ← S.pow_le_k,
-    rpow_le_rpow_left_iff] <;> grind [thousand_le_b]
+  -- Compare the integer exponents before casting or taking real powers.
+  have hk : 4 * e ≤ 𝔰.k * numInfPlaces E := by
+    calc
+      _ ≤ 4 * (10 ^ 5 * 𝔰.n ^ 9 * numInfPlaces E) := Nat.mul_le_mul_left _ h
+      _ = 400000 * (𝔰.n ^ 9 * numInfPlaces E) := by ring
+      _ ≤ 512000 * (𝔰.n ^ 9 * numInfPlaces E) := Nat.mul_le_mul_right _ (by decide)
+      _ = 1000 * (2 * 𝔰.ϱ + 2) ^ 9 * numInfPlaces E := by
+        rw [show 2 * 𝔰.ϱ + 2 = 2 * 𝔰.n by simp [Shape.n, Nat.mul_add]]
+        ring
+      _ ≤ _ := Nat.mul_le_mul_right _ S.pow_le_k
+  rw [tailScale, ← Real.rpow_natCast]
+  apply Real.rpow_le_rpow_of_exponent_le (by linarith only [S.thousand_le_b])
+  rw [le_div_iff₀ (by norm_num), mul_comm]
+  exact_mod_cast hk
 
 lemma tailScale_pow_four : S.tailScale ^ 4 = S.b ^ (𝔰.k * numInfPlaces E) := by
   erw [← rpow_mul_natCast, ← rpow_natCast] <;> grind [thousand_le_b]

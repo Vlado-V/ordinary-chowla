@@ -10,6 +10,7 @@ public import LeanPool.GeneralizedRiemannHypothesis.New.Core.ClassCountBound
 public import LeanPool.GeneralizedRiemannHypothesis.New.Columns.ColumnDefs
 
 -- Adapted for Lean Pool from lsernau/grh-lean, compact edition (72fead1).
+-- Modified for Ordinary Chowla to keep arithmetic proofs small during export replay.
 
 /-! Set-up for this proof: size bookkeeping for the data of this proof.
 
@@ -139,7 +140,7 @@ lemma sum_allowedLoss_mul_log_le U : ∑ p ∈ U, D.allowedLoss p * .log p ≤ D
         · use (p, 2)
           grind [mul_div_left]
     · grw [h, ← single_le_sum (by bound) (a := (1, 0)) (by simpa)]
-      exact D.le_of_hasLogBound (by grind [log_nonneg, scale])
+      exact D.le_of_hasLogBound (by grind [log_nonneg, scale_small])
     · positivity
 
 end Data
