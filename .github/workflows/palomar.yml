@@ -1,30 +1,39 @@
-name: Palomar mechanical preflight
-
+name: Lean 4.36 statement diagnostics
 on:
   workflow_dispatch:
-    inputs:
-      relationship:
-        description: Relationship of the submitter to the formalization
-        required: true
-        type: choice
-        options:
-          - I am a responsible author or maintainer
-          - I have approval from a responsible author or maintainer
-
 permissions:
   contents: read
-
 jobs:
-  palomar-preflight:
-    uses: PalomarRegistry/PalomarSubmission/.github/workflows/submission.yml@7bed2344ec58b90a2dd1e6afc738daaee4c937f5
-    with:
-      repository: ${{ github.repository }}
-      commit: ${{ github.sha }}
-      pipeline_commit: 7bed2344ec58b90a2dd1e6afc738daaee4c937f5
-      request_id: chowla000002
-      mode: full
-      execution_profile: palomar-standard-v1
-      options: >-
-        {"comparator_config_path":"comparator.json",
-        "existing_id":"PALOMAR-2026-12-18-000089",
-        "authorization_relationship":${{ toJSON(inputs.relationship) }}}
+  compare-types:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Get the pinned Lean toolchain
+        run: |
+          curl -fsSL --retry 4 https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          echo "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb  $RUNNER_TEMP/lean.tar.zst" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/toolchain"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP/toolchain" --strip-components=1
+          rm "$RUNNER_TEMP/lean.tar.zst"
+          echo "$RUNNER_TEMP/toolchain/bin" >> "$GITHUB_PATH"
+      - name: Get pinned dependencies and build the interval definitions
+        run: |
+          lean --version
+          df -h .
+          python3 - <<'PY'
+          import json,subprocess
+          from pathlib import Path
+          for pkg in json.load(open('lake-manifest.json'))['packages']:
+              dest = Path('.lake/packages')/pkg['name']
+              dest.mkdir(exist_ok=True,parents=True)
+              for args in [['init','-q'],['remote','add','origin',pkg['url']],['fetch','--depth','1','-q','origin',pkg['rev']],['checkout','-q','--detach',pkg['rev']]]:
+                  subprocess.run(['git',*args],cwd=dest,check=True)
+          PY
+          lake exe cache get
+          lake build LeanPool.OrdinaryChowla.Paper.Interval
+          df -h .
+      - name: Compare raw Lean types and definition bodies only, with several sets of imports
+        run: python3 scripts/diagnose-statements.py
