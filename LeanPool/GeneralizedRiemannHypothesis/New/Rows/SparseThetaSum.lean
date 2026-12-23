@@ -9,6 +9,7 @@ public import LeanPool.GeneralizedRiemannHypothesis.New.Weil.FockCoeffDecay
 public import LeanPool.GeneralizedRiemannHypothesis.Lib.DiscreteSeries.Holomorphic.NearMaximum
 
 -- Adapted for Lean Pool from lsernau/grh-lean, compact edition (72fead1).
+-- Modified for Ordinary Chowla to isolate the bound on B in the floor estimate.
 
 /-! Part of: Products of theta forms detect all good forms (see New.Rows.Separation).
 
@@ -66,10 +67,11 @@ lemma integral_mul_holMinorsPi_le : 0 < ∫ h, ‖holMinorsPi s k h‖ ^ 2 ∧ �
     · gcongr
       field_simp
       bound
-    · rify at *
+    · replace hB : 2 ≤ B := by linarith only [hB]
+      rify at *
       grind [Nat.floor_le]
   grw [H, holMinorsPi, norm_prod, fun τ ↦ (e _ (hu τ) (hw τ) _ ▸ norm_dsCoeff_le_pow (by tauto)
-    (c := c + ite (τ = a) N 0) (by rify at *; grind) _ :)]
+    (c := c + ite (τ = a) N 0) (by clear hB; rify at *; grind) _ :)]
   simp [pow_add, ← z, div_pow, field, -mul_ite, ← I]
 
 /-- Isolation, for k, w as in `integral_mul_holMinorsPi_le`. Let F be continuous, holomorphic of

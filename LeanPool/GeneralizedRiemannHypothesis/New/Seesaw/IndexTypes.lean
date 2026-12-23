@@ -10,6 +10,7 @@ public import LeanPool.GeneralizedRiemannHypothesis.New.Trace.BadShare
 public import LeanPool.GeneralizedRiemannHypothesis.New.Data.Weights
 
 -- Adapted for Lean Pool from lsernau/grh-lean, compact edition (72fead1).
+-- Modified for Ordinary Chowla to avoid reducing large real numerals during kernel replay.
 
 /-! Set-up for this proof: records of the data and parameters of this proof, names for its objects.
 
@@ -38,7 +39,7 @@ instance hasLogBound_varpi (v : D.Φ) (u) :
     ← expand_towerDeg_cyclotomic, derivative_expand, eval_mul, expand_eval, eval_natCast, eval_pow,
     eval_X, Complex.norm_mul, RCLike.norm_natCast, norm_pow, hz.norm'_eq_one out, one_pow, mul_one,
     cast_pos, pos, mul_pos_iff_of_pos_right, ↓infinitePlace_apply_varpi, ite_mul] at e ⊢
-  exact Real.exp_log e ▸ .of_mem_Icc (a := by grind [Data, c, single_le_sum,
+  exact Real.exp_log e ▸ .of_mem_Icc (a := by grind [D.scale_small, c, single_le_sum,
             (mem_primitiveRoots one_le).2 (hz.pow one_le (mul_comm ..))])
 
 /-- The root discriminant is the geometric mean of the `|ϖ|_v`, so lies in `[x¹⁰, x¹²]`. -/
@@ -147,7 +148,7 @@ structure Pair where
 def rowParameter v i := ite (i + 1 < D.k) (D.k / 2 - 1 - i : ℤ) (D.h₂ - D.w (i + 2 - D.k) v)
 
 instance {u} : D.HasLogBound u (P.bigOmega D.s) (ite u 0 (-13 * D.logX)) :=
-  bigOmega.eq_1 .. ▸ .of_mem_Icc (a := by grind [Data, c, sum_nonneg])
+  bigOmega.eq_1 .. ▸ .of_mem_Icc (a := by grind [D.scale_small, c, sum_nonneg])
 
 /-- The real number λ = m·(mean over infinite places v of log w(v)) + (m − 1) log(g·rd_E/2π) −
 (15/2) log b, with w = `Data.nominalWeight`, g = g₀g₁. -/
@@ -159,7 +160,7 @@ lemma logLevelTarget_mem_Icc : D.logLevelTarget ∈ Set.Icc (D.m * D.logB) (29 *
   constructor <;> [grw [logLevelTarget, ← (D.le_of_hasLogBound : D.b ^ 2 ≤ _ * _ / _),
     ← (D.le_of_hasLogBound : 1 ≤ D.nominalWeight _)]; grw [logLevelTarget, (D.le_of_hasLogBound :
     _ * _ / _ ≤ D.b ^ 27), (D.le_of_hasLogBound : D.nominalWeight _ ≤ D.b ^ 2)]] <;>
-    simp [HasLogBound.pos D] <;> grind [Data, (D.le_of_hasLogBound : 99 * D.logB ≤ D.m * D.logB)]
+    simp [HasLogBound.pos D] <;> grind [D.scale_small, (D.le_of_hasLogBound : 99 * D.logB ≤ D.m * D.logB)]
 
 /-- The level: a chosen prime N ≡ 1 mod M_ω² with log N ∈ [λ, λ + √(log b)], where λ =
 `Data.logLevelTarget` and M_ω = `Parameters.Mω`. -/

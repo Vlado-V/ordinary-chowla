@@ -8,6 +8,7 @@ module
 public import LeanPool.GeneralizedRiemannHypothesis.New.SiegelWeil.AuxPairVanishing
 
 -- Adapted for Lean Pool from lsernau/grh-lean, compact edition (72fead1).
+-- Modified for Ordinary Chowla to avoid reducing large real numerals during kernel replay.
 
 /-! Part of: Non-lifts sharing one Hecke root have zero theta periods (see
 New.Rows.MemberOrthogonality).
@@ -40,8 +41,9 @@ lemma eq_zero_of_heckePolyOp_eq_zero {F w X} (hw : w.IsSplit) (hK : F ∈ spheri
       filter_true, neg_neg, trivialHecke, finrank_top, Module.finrank_fintype_fun_eq_card,
       mul_neg, sub_neg_eq_add, Complex.norm_mul, norm_pow, norm_neg, RCLike.norm_natCast] at *
   · norm_cast at *
+    have hlog : (2 : ℝ) / 3 < Real.log 2 := by linarith only [Real.log_two_gt_d9]
     grw [P, card_ResField, prod_one_add_le_exp_sum _ (by bound), ← lt_log_iff_exp_lt
-      two_pos, ← sum_mul, ← log_two_gt_d9, ← Nat.cast_sum, Nat.geomSum_lt w.one_lt_q fun _ ↦
+      two_pos, ← sum_mul, ← hlog, ← Nat.cast_sum, Nat.geomSum_lt w.one_lt_q fun _ ↦
       mem_range.1, pow_succ, ← Nat.mul_le_mul_left _ w.one_lt_q] at *
     grind
   · simpa [h, r, two_mul, le_sub_iff_add_le] using norm_sum_le (univ.erase ⊥) fun U ↦
