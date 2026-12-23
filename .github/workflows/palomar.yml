@@ -1,4 +1,4 @@
-name: Lean 4.36 focused replay comparison
+name: Lean 4.36 declaration diagnostic
 on:
   workflow_dispatch:
 permissions:
@@ -47,37 +47,61 @@ jobs:
           gh run download 51329899268 --repo "$repo" -n build-grh
           tar --zstd -xf build-grh.tar.zst
           rm build-grh.tar.zst
-
-      - name: Report the first failed files
+      - name: Focus the incremental scan on the modules being rebuilt
         run: |
-          python3 scripts/inspect-missing.py | tee missing.log
-          while read -r f; do
-            echo "$f" | tee -a details.log
-            lake env lean "$f" 2>&1 | tee -a details.log || true
-          done < frontier.txt
-      - name: Save compiler output
+          python3 - <<'PY'
+          from pathlib import Path
+          compiled=Path('.lake/build/lib/lean')
+          roots=[p for p in Path('LeanPool/GeneralizedRiemannHypothesis').rglob('*.lean') if not (compiled/p.with_suffix('.olean')).exists()]
+          print('Missing modules',len(roots))
+          names=['.'.join(p.with_suffix('').parts) for p in sorted(roots)]
+          scan=Path('scripts/Scan.lean')
+          pred=' ||\n    '.join('m == `'+n for n in names)
+          scan.write_text(scan.read_text().replace('  let r := m.getRoot\n  r == `LeanPool || r == `Solution','  '+(pred or 'false')))
+          PY
+      - name: Compile compact GRH
+        run: |
+          set -o pipefail
+          lake build LeanPool.GeneralizedRiemannHypothesis.Main 2>&1 | tee build-grh.log | tail -80
+          df -h .
+      - name: Pack the build for incremental diagnostics
+        if: always()
+        run: |
+          du -hs .lake/build
+          tar -I 'zstd -T2 -3' -cf build-grh.tar.zst .lake/build
+          ls -lh build-grh.tar.zst
+      - name: Retain the diagnostic build
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: build-grh
+          path: build-grh.tar.zst
+          retention-days: 1
+          compression-level: 0
+      - name: Retain compilation details
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: build-messages
-          path: '*.log'
+          path: build-grh.log
           retention-days: 1
-      - name: Compile the original and revised scale proofs against identical dependencies
+      - name: Identify each failing declaration
+        if: always()
         run: |
-          set -euxo pipefail
-          mod=LeanPool.GeneralizedRiemannHypothesis.New.Data.Magnitudes
-          prefix="LeanPool/GeneralizedRiemannHypothesis/New/Data"
-          bin=".lake/build/lib/lean/$prefix"
-          mkdir -p "$bin"
-          git show dfc8d4dcd434764624c6f05a3c4e3f451b1c1298:"$prefix/Magnitudes.lean" > "$prefix/ScaleOriginal.lean"
-          cp "$prefix/Magnitudes.lean" "$prefix/ScaleRevision.lean"
-          for v in ScaleOriginal ScaleRevision; do
-            lake env lean -o "$bin/$v.olean" "$prefix/$v.lean" 2>&1 | tee "$v-build.log"
-            sed "s/ScaleOriginal/$v/g" scripts/Scan.lean > "Check$v.lean"
-            RECHECK_OUT="$v-scan.log" lake env lean -DmaxHeartbeats=4000000 --tstack=160000 "Check$v.lean" 2>&1 | tee "$v.log"
-            cat "$v-scan.log"
-          done
-      - name: Save comparison details
+          set -o pipefail
+          if [[ ! -f .lake/build/lib/lean/LeanPool/GeneralizedRiemannHypothesis/Main.olean ]]; then
+            python3 - <<'PY'
+          from pathlib import Path
+          fs=Path('.lake/build/lib/lean')
+          roots=[f for f in (fs/'LeanPool/GeneralizedRiemannHypothesis').rglob('*.olean')]
+          print('Compiled GRH modules',len(roots))
+          s=Path('scripts/Scan.lean')
+          s.write_text(''.join('import '+'.'.join(f.relative_to(fs).with_suffix('').parts)+'\n' for f in sorted(roots))+s.read_text().split('\n',1)[1])
+          PY
+          fi
+          RECHECK_OUT=scan.log /usr/bin/time -v lake env lean -DmaxHeartbeats=4000000 --tstack=400000 scripts/Scan.lean 2>&1 | tee scanner.log
+          tail -10 scan.log
+      - name: Retain diagnostics
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:

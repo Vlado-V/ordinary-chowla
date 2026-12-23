@@ -12,6 +12,7 @@ public import LeanPool.GeneralizedRiemannHypothesis.New.Filling.ColumnCoords
 public import LeanPool.GeneralizedRiemannHypothesis.New.Rows.LineCoordinates
 
 -- Adapted for Lean Pool from lsernau/grh-lean, compact edition (72fead1).
+-- Modified for Ordinary Chowla to use the full scale bound at the logarithm estimate.
 
 /-! Band limits, energy and open-cell bound for real-place Bessel integrals. At a real place,
 integrals of a Bessel function on an indefinite unitary group against its translates have bounded
@@ -161,7 +162,9 @@ instance Data.instLbHPowRealNatOfNatϱHMulLb : D.HasLogLower (ofNat(2) ^ D.ϱ) (
     ← Real.le_log_iff_exp_le, Real.log_pow]
   grw [← Real.log_two_gt_d9]
   norm_num
-  use D.le_of_hasLogBound⟩
+  use D.le_of_hasLogBound (by
+    norm_num
+    linarith only [(Data.c_ge (P := P)).1, D.scale.1, D.scale.2.1])⟩
 
 private lemma chosen_dvd_iff (r : Ô D.E) : ↑(D.g 0 * D.g 1) ∣ r ↔
     ∀ p : Σ i, D.ChosenPlace i, reduceAt p.2 r = 0 ∧ reduceAt p.2.1 (star r) = 0 := by
