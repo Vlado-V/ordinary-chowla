@@ -1,0 +1,5 @@
+# Dirichlet GRH and the explicit formula
+
+The [included proof of Dirichlet GRH](../../LeanPool/GeneralizedRiemannHypothesis/Main.lean) establishes nonvanishing for every positive modulus in the open half-plane to the right of the critical line, away from the principal pole. [The Chowla argument](../../LeanPool/OrdinaryChowla/Correlations.lean) uses this result for both the short prime bands and the terminal correlation bound.
+
+The [analytic bridge](https://github.com/anotb/grh-bridge-lean/tree/ab0e8163e21bc233c03754a61094256d8d1bb962) supplies logarithmic derivative estimates and the contour argument. The adapted sources retain their [notice](NOTICE) and licenses. [Regular.lean](../../LeanPool/OrdinaryChowla/PrimeTwist/Regular.lean) translates the estimates by a real frequency. [Pole.lean](../../LeanPool/OrdinaryChowla/PrimeTwist/Pole.lean) evaluates the displaced pole. [PrimeSum.lean](../../LeanPool/OrdinaryChowla/PrimeTwist/PrimeSum.lean) removes higher powers and logarithmic weights.

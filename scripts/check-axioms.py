@@ -17,8 +17,9 @@ def main():
     if config.get("definition_names"):
         raise SystemExit("Comparator must check every definition body")
     fixed_definitions = [
-        "Chowla.GRH.trivialZeros", "Chowla.DirichletGRH", "OrdinaryChowla.vertex",
-        "OrdinaryChowla.Cube", "OrdinaryChowla.intervalNorm",
+        "OAI.Erdos3.cubeShift", "OAI.Erdos3.cubeVertex", "OAI.Erdos3.SupportedCube",
+        "OrdinaryChowla.intervalWindow", "OrdinaryChowla.vertex", "OrdinaryChowla.Cube",
+        "OrdinaryChowla.intervalNorm",
     ]
     names = fixed_definitions + config["theorem_names"]
     if not all(re.fullmatch(r"[A-Za-z0-9_.]+", name) for name in [module, *names]):

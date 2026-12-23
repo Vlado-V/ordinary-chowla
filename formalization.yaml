@@ -2,21 +2,20 @@
 version: "v0.4"
 
 project:
-  name: "Ordinary Chowla correlations of all orders from Dirichlet GRH"
+  name: "Ordinary Chowla correlations of all orders"
   description: >-
-    Assuming the generalized Riemann hypothesis for primitive Dirichlet
-    characters, every nonempty product of distinct fixed shifts of the
-    Liouville function has ordinary mean zero. Hence every prescribed
-    pattern of k signs has natural density 2^(-k). The result extends to
-    pairwise nonproportional affine forms of positive slope with integral
-    coefficients and a fixed periodic complex weight. Any of the Liouville
-    factors can be replaced by odd positive powers of the Möbius function,
-    and further positive even Möbius powers may be included. The limits
-    hold through all positive integer cutoffs. The project also proves,
-    without GRH, that ordinary shift cancellation at all orders is
-    equivalent to iterated local Gowers uniformity at all orders. Under
-    the same primitive Dirichlet GRH premise it proves local uniformity
-    for every growing window length eventually bounded by the starting scale.
+    For every nonempty finite set of distinct nonnegative shifts, the
+    ordinary mean of the product of the shifted Liouville functions tends
+    to zero through all positive integer cutoffs. Every specified pattern
+    of k signs has natural density 2^(-k). The cancellation also holds for
+    pairwise nonproportional affine forms with positive slopes and a fixed
+    periodic complex weight. Odd positive powers of the Möbius function
+    may replace any Liouville factors, and additional positive even
+    Möbius powers are allowed. At all orders ordinary cancellation is
+    equivalent to iterated local Gowers uniformity. The local averages
+    tend to zero for every growing window length eventually bounded by
+    the starting scale. All five results are unconditional. The formalization
+    includes a proof of the Dirichlet GRH theorem used in the prime estimates.
   authors: ["Vlado Vojdanovski"]
   responsible_maintainers: ["Vlado Vojdanovski"]
   license: "Apache-2.0"
@@ -37,7 +36,7 @@ sources:
       norm conclusion of the main theorem of Appendix A.
     note: >-
       The manuscript accompanies the formalization as a PDF.
-      The formal proof makes the external Dirichlet GRH input explicit.
+      The Lean development proves the required Dirichlet nonvanishing theorem.
       The README describes the differences in intermediate estimates.
   - title: "The Riemann Hypothesis and Hilbert's Tenth Problem"
     authors: ["Sarvadaman Chowla"]
@@ -50,11 +49,11 @@ sources:
     id: "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/preprints/The-extended-Riemann-hypothesis-for-Dedekind-zeta-functions-December-11-2026/paper.pdf"
     type: "paper"
     relationship: "background"
-    location: "Corollary 1.2 and the associated primitive Dirichlet GRH declaration"
+    location: "Corollary 1.2"
     note: >-
-      The mathematical input is the Dirichlet specialization. Its
-      associated Lean proposition is copied as a hypothesis with the
-      same trivial-zero exclusions, including modulus one.
+      The manuscript cites this result for Dirichlet GRH. The Lean proof
+      uses the separate compact formalization by Alpöge, Sernau and
+      Anthropic contributors through the Lean Pool port.
   - title: "Quasipolynomial Bounds for Arithmetic Progressions"
     authors: ["OpenAI"]
     id: "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/preprints/Quasipolynomial-Bounds-for-Arithmetic-Progressions-September-23-2026/paper.pdf"
@@ -71,26 +70,42 @@ sources:
     note: "Background on the detection of interval uniformity by nilsequences."
 
 related_formalizations:
+  - id: "https://github.com/LeanPool/lean-pool/tree/cf3dae2822b58b5cf07efde9993b35e4ab8b2a11/LeanPool/OrdinaryChowla"
+    relationship: "adapts"
+    note: >-
+      The author's unconditional Lean Pool proof is included here.
+      The five public statements are selected from its Main module for
+      comparison with an independent Mathlib-only challenge.
+  - id: "https://palomar-registry.org/entry.html?id=PALOMAR-2026-12-18-000089&version=1"
+    relationship: "supersedes"
+    note: >-
+      The previous version took primitive Dirichlet GRH as an argument
+      in four of the five results. The new proofs discharge that premise
+      while retaining the conclusions and the local equivalence.
+  - id: "https://github.com/LeanPool/lean-pool/tree/cf3dae2822b58b5cf07efde9993b35e4ab8b2a11/LeanPool/GeneralizedRiemannHypothesis"
+    relationship: "builds-on"
+    note: >-
+      The project includes the Lean Pool proof of Dirichlet nonvanishing
+      on the right of the critical line, with the principal pole excluded.
+  - id: "https://github.com/lsernau/grh-lean/tree/72fead102f663d5c7a407964a13dc0cf9d977207/grh-compact"
+    relationship: "builds-on"
+    note: >-
+      Levent Alpöge's proof with Claude was rewritten in compact form
+      by Luke Sernau and colleagues at Anthropic. The included sources
+      use the Lean Pool port of this edition.
   - id: "https://github.com/openai/math/tree/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/Combinatorics/Progressions"
     relationship: "adapts"
     note: >-
       The relevant sources, including the finite interval inverse theorem,
-      are ported to Lean 4.35 and the module system under OAI/. The proof
+      are ported to Lean 4.36 under LeanPool/OrdinaryChowla/Progressions. The proof
       uses these lemmas in the construction and comparison of orbit tests.
-  - id: "https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/lean/OAI/NumberTheory/ExtendedRiemannHypothesis/FormalConjectures.lean"
-    relationship: "other"
-    note: >-
-      The type of OAI.NumberTheory.GRH.generalized_riemann_hypothesis
-      supplies our one external premise. The Lean definition uses the
-      binders and trivial-zero exclusions in this source. The upstream
-      proof is external.
   - id: "https://github.com/anotb/grh-bridge-lean/tree/ab0e8163e21bc233c03754a61094256d8d1bb962"
     relationship: "adapts"
     note: >-
-      ErdosGRH/ adapts the explicit-formula estimates of Rahil Banthia.
-      The new bridge to these estimates starts from primitive characters.
-      ErdosGRH/NOTICE records the earlier grh-lean and Mathlib contributions.
-  - id: "https://github.com/leanprover-community/mathlib4/tree/56a005855ea17e0b0958f73ec801ae140b0a1679"
+      The analytic estimates in LeanPool/OrdinaryChowla/ErdosGRH adapt
+      Rahil Banthia’s explicit-formula argument. The notice under
+      THIRD_PARTY/ErdosGRH records the grh-lean and Mathlib contributions.
+  - id: "https://github.com/leanprover-community/mathlib4/tree/fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
     relationship: "builds-on"
     note: >-
       Mathlib supplies the Liouville and Möbius functions, L-functions,
@@ -98,8 +113,8 @@ related_formalizations:
 
 status:
   scope: >-
-    All fixed orders and every integer cutoff, with Dirichlet GRH an
-    explicit hypothesis in four results. The local criterion is unconditional.
+    All fixed orders and every positive integer cutoff. No assertion in
+    the comparison requires Dirichlet GRH as an external assumption.
     No uniformity in varying shifts or quantitative rate is asserted.
     The sharper single-order implication for k ≤ s+1 in Theorem 2 and the
     full family of auxiliary nilsequence bounds are outside the comparison.
@@ -112,25 +127,16 @@ status:
       comparator_config: "comparator.json"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
-      literature_dependencies:
-        - statement: "Dirichlet GRH for primitive characters, as an explicit argument"
-          source: "The extended Riemann hypothesis for Dedekind zeta functions"
     - declaration: "OrdinaryChowla.patterns"
       file: "Solution.lean"
       comparator_config: "comparator.json"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
-      literature_dependencies:
-        - statement: "Dirichlet GRH for primitive characters, as an explicit argument"
-          source: "The extended Riemann hypothesis for Dedekind zeta functions"
     - declaration: "OrdinaryChowla.affine"
       file: "Solution.lean"
       comparator_config: "comparator.json"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
-      literature_dependencies:
-        - statement: "Dirichlet GRH for primitive characters, as an explicit argument"
-          source: "The extended Riemann hypothesis for Dedekind zeta functions"
     - declaration: "OrdinaryChowla.localCriterion"
       file: "Solution.lean"
       comparator_config: "comparator.json"
@@ -141,14 +147,12 @@ status:
       comparator_config: "comparator.json"
       sorry_count: 0
       axioms: ["propext", "Classical.choice", "Quot.sound"]
-      literature_dependencies:
-        - statement: "Dirichlet GRH for primitive characters, as an explicit argument"
-          source: "The extended Riemann hypothesis for Dedekind zeta functions"
 
 fidelity:
   divergences: >-
-    The paper cites an external result for GRH. Lean makes this premise
-    explicit wherever needed. The correlation theorems use sums over
+    The manuscript cites a theorem for GRH. The Lean development includes
+    the compact proof of Dirichlet nonvanishing. The correlation theorems
+    use sums over
     positive integers up to N, natural shifts in the first two declarations
     and signed intercepts in the third. They use Mathlib's zero values
     at zero to omit nonpositive arguments. The Lean proof treats cutoffs
@@ -167,14 +171,13 @@ automation:
         Lean and Lake checked the development.
   notes: >-
     The human contributor set the problem, directed the investigation,
-    supplied source material, and chose the scope of the GRH premise.
+    supplied source material and directed the inclusion of the GRH proof.
     The mathematical writing and formalization used extensive automation.
 
 review:
   status: "agent-reviewed"
   notes: >-
-    Codex agents checked the public statements against the manuscript and
-    inspected the proofs' axiom dependencies. All five solution theorems
-    use only the three standard Lean axioms. Four take primitive Dirichlet
-    GRH as an explicit argument. The local criterion is unconditional.
-    Independent human review and priority have not been established.
+    Codex agents compared the five statements with the manuscript, the
+    earlier challenge and the Lean Pool proof. The Lean Pool axiom checks
+    for the five theorems reported only propext, Classical.choice and
+    Quot.sound. The standalone solution uses the same proof terms.
