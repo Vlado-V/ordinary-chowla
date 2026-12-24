@@ -18,6 +18,14 @@ def progress (msg : String) : IO Unit := do
   IO.println msg
   (← IO.getStdout).flush
 
+-- The C++ kernel's counter accumulates on a worker thread. Lean resets
+-- that counter on entering a task. Wait for each result before moving on.
+def measureOne (env : Lean.Kernel.Environment) (limit depth : USize)
+    (decl : Declaration) : IO (Option String) := do
+  match env.addDeclCore limit depth decl none with
+  | .ok _ => return none
+  | .error ex => return some (← (ex.toMessageData {}).toString)
+
 def main : IO Unit := do
   initSearchPath (← findSysroot)
   let opts := ((← IO.FS.readFile "wanted.txt").trimAscii.toString.splitOn "\n").filter (!·.isEmpty)
@@ -53,15 +61,18 @@ def main : IO Unit := do
         if checked % 1000 == 0 then progress s!"Checked {checked}, {m}, failures {failed}"
         progress s!"Inspect {checked} {m} {n}"
         let t0 ← IO.monoMsNow
-        match env.toKernelEnv.addDeclCore maxHb cap decl none with
-        | .ok _ =>
+        let task ← IO.asTask (measureOne env.toKernelEnv maxHb cap decl)
+        let msg? ← match task.get with
+          | .ok v => pure v
+          | .error ex => throw ex
+        match msg? with
+        | none =>
           if !names.isEmpty then progress s!"Accepted {n}"
           let dt := (← IO.monoMsNow) - t0
           if dt ≥ 500 then h.putStrLn s!"SLOW\t{dt}\t{m}\t{n}"
-        | .error e =>
+        | some msg =>
           failed := failed + 1
           let dt := (← IO.monoMsNow) - t0
-          let msg ← (e.toMessageData {}).toString
           let msg := (msg.replace "\n" " ").take 300
           let details := s!"type numerals {← literals ci.type} value numerals {← literals (ci.value?.getD ci.type)}"
           progress details

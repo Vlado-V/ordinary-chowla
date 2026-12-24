@@ -1,4 +1,4 @@
-name: Profile compact GRH proof costs on Lean 4.36
+name: Isolate kernel time per declaration in compact GRH
 on:
   workflow_dispatch:
 permissions:
@@ -49,6 +49,28 @@ jobs:
           rm build-grh.tar.zst
 
 
+
+      - name: Elaborate candidate proofs against the cached imports
+        run: |
+          set -euo pipefail
+          : > profile-compile.log
+          : > profile-wanted.txt
+          for src in LeanPool/GeneralizedRiemannHypothesis/Lib/CM/LocalHeight/IsogenyIntegrality LeanPool/GeneralizedRiemannHypothesis/New/Filling/CrudeEnergy; do
+            mkdir -p ".trial/$(dirname "$src")"
+            echo "Compiling $src" | tee -a profile-compile.log
+            if lake env lean -Dpp.unicode.fun=true -DrelaxedAutoImplicit=false -DmaxSynthPendingDepth=3 -o ".trial/$src.olean" "$src.lean" 2>&1 | tee -a profile-compile.log; then
+              echo "${src//\//.}" >> profile-wanted.txt
+            else
+              echo "$src" >> profile-errors.txt
+            fi
+          done
+      - name: Save compiler output
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: build-messages
+          path: profile-*
+          retention-days: 1
       - name: Isolate individual proof costs in the three interrupted groups
         run: |
           set -euo pipefail
@@ -62,17 +84,17 @@ jobs:
               assert len(batch)==n
               Path(f'profile-{i}.txt').write_text('\n'.join(batch)+'\n')
           PYEOF
-          for budget in 12000000 75000000; do
-            for src in profile-*.txt; do
+          for budget in 8000000 25000000; do
+            for src in profile-[012].txt; do
               cp "$src" wanted.txt
               : > names.txt
-              if [ "$budget" -gt 12000000 ]; then
-                if [ ! -s "$src.12000000.names" ]; then continue; fi
-                cp "$src.12000000.names" names.txt
+              if [ "$budget" -gt 8000000 ]; then
+                if [ ! -s "$src.8000000.names" ]; then continue; fi
+                cp "$src.8000000.names" names.txt
               fi
               output="$src.$budget.log"
               echo "Profiling $src at $budget kernel allocations"
-              CHECK_BUDGET="$budget" SCAN_LIMIT=1000 RECHECK_OUT="$output" /usr/bin/time -v lake env lean -j1 --tstack=98000 --run scripts/Scan.lean 2>&1 | tee "$src.$budget.progress"
+              CHECK_BUDGET="$budget" SCAN_LIMIT=1000 RECHECK_OUT="$output" /usr/bin/time -v lake env lean -j2 --tstack=98000 --run scripts/Scan.lean 2>&1 | tee "$src.$budget.progress"
               tail -1 "$output"
               awk -F '\t' '$1=="FAIL"{print $4}' "$output" > names.txt
               if [ ! -s names.txt ]; then continue; fi
@@ -81,24 +103,30 @@ jobs:
               head -12 names.txt
             done
           done
-      - name: Measure the explicit matrix identity against the original proof
-        if: always()
-        run: |
-          set -euo pipefail
-          module=LeanPool.GeneralizedRiemannHypothesis.New.Filling.PoincareSeries
-          src=${module//.//}
-          echo "$module" > wanted.txt
-          echo "GRH.Filling.Fits.realHomeo_mul" > names.txt
-          CHECK_BUDGET=12000000 SCAN_LIMIT=1000 RECHECK_OUT=profile-original.log lake env lean -j1 --tstack=98000 --run scripts/Scan.lean 2>&1 | tee profile-original.progress
-          mkdir -p ".trial/$(dirname "$src")"
-          lake env lean -Dpp.unicode.fun=true -DrelaxedAutoImplicit=false -DmaxSynthPendingDepth=3 -o ".trial/$src.olean" "$src.lean" 2>&1 | tee profile-compile.log
-          cp -a .trial/LeanPool/. .lake/build/lib/lean/LeanPool/
-          CHECK_BUDGET=12000000 SCAN_LIMIT=1000 RECHECK_OUT=profile-proposed.log lake env lean -j1 --tstack=98000 --run scripts/Scan.lean 2>&1 | tee profile-proposed.progress
-          if grep '^FAIL' profile-proposed.log; then exit 1; fi
-      - name: Retain the timing results and exact names
+
+      - name: Record baseline costs for the original proofs
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: scan-logs
+          name: scan-logs-baseline
+          path: profile-*.txt.*
           retention-days: 1
-          path: profile-*
+      - name: Measure the replacement terms using the same per-declaration budget
+        if: always()
+        run: |
+          set -euo pipefail
+          test -s profile-wanted.txt
+          cp -a .trial/LeanPool/. .lake/build/lib/lean/LeanPool/
+          cp profile-wanted.txt wanted.txt
+          : > names.txt
+          CHECK_BUDGET=8000000 SCAN_LIMIT=1000 RECHECK_OUT=trial.log /usr/bin/time -v lake env lean -j2 --tstack=98000 --run scripts/Scan.lean 2>&1 | tee trial.progress
+          cat trial.log
+          test ! -s profile-errors.txt
+          if grep '^FAIL' trial.log; then exit 1; fi
+      - name: Save new timing information
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: scan-logs-trial
+          path: trial.*
+          retention-days: 1
