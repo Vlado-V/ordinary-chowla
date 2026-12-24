@@ -10,6 +10,8 @@ public import Mathlib.RingTheory.Valuation.LocalSubring
 public import LeanPool.GeneralizedRiemannHypothesis.Lib.CM.LocalHeight.IntegralParameter
 
 -- Adapted for Lean Pool from lsernau/grh-lean, compact edition (72fead1).
+-- Modified for Ordinary Chowla to cancel the theta factor explicitly, as in
+-- leanprover-community/riemann-hypothesis, Lib/CM/Integrality/IsogenyIntegrality.lean.
 
 /-! Supporting lemmas (textbook or folklore).
 
@@ -201,9 +203,18 @@ lemma CMLattice.rescale_translatedWpDeriv_mem {C' a N} (h : C.IsIsogeny (@period
   simp (disch := fun_prop) only [Prod.forall, taylorVia, taylorAtZero_comp_mul,
     C'.taylorAtZero_congr (monomialSection_eq _ _), monomialDeg, taylorAtZero_mul, taylorAtZero_pow,
     map_mul, map_pow, ← rescale_map, pow_mul'] at A B
-  obtain ⟨_, k⟩ := C.isSeriesGenerator_translatedWpDeriv.exists_mul_eq_one (A ..)
-    (by simpa using congr(‖PowerSeries.constantCoeff $(B 1 0 0)‖).symm)
-  grind [mul_mem (A 0 0 1) (pow_mem k.1 3), (taylorVia ιₚ C.θ ^ N).inv_mul_cancel (by simp)]
+  have ht := B 1 0 0
+  have hf := B 0 0 1
+  simp only [zero_mul, one_mul, zero_add, add_zero, pow_zero, pow_one, mul_one] at ht hf
+  obtain ⟨v, hv, huv⟩ := C.isSeriesGenerator_translatedWpDeriv.exists_mul_eq_one (A 1 0 0)
+    (by simpa using congr(‖PowerSeries.constantCoeff $ht‖).symm)
+  have hθ : (taylorVia ιₚ C.θ ^ N) ^ 3 ≠ 0 :=
+    pow_ne_zero 3 (pow_ne_zero N (ne_of_apply_ne PowerSeries.constantCoeff (by simp)))
+  rw [ht, mul_pow, mul_assoc] at hf
+  have hq := mul_left_cancel₀ hθ hf
+  have hm := mul_mem (A 0 0 1) (pow_mem hv 3)
+  rw [← hq, mul_right_comm, ← mul_pow, huv, one_pow, one_mul] at hm
+  exact ⟨hm, _, A 1 0 0, ht⟩
 
 /-- If a complex number a satisfies aΛ ⊂ Λ' for the lattices of two CM data for d (a prime ≡ 7
 mod 8), then a is p-adically integral: |ι(a)|_p ≤ 1. -/

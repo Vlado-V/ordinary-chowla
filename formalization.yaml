@@ -87,7 +87,9 @@ related_formalizations:
     note: >-
       The project includes the Lean Pool proof of Dirichlet nonvanishing
       on the right of the critical line, with the principal pole excluded.
-      We adapt the proofs of auxiliary inequalities for kernel replay.
+      We adapt the proofs of scale inequalities, separate the orbit and
+      integral identities from their arithmetic applications, and give
+      direct proofs of a power series identity and a positivity estimate.
   - id: "https://github.com/leanprover-community/riemann-hypothesis/commit/6e14ba3b8e99f1dad65559fb5125b7fd5ce0b992"
     relationship: "builds-on"
     note: >-

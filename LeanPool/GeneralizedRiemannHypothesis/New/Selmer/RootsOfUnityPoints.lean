@@ -10,6 +10,7 @@ public import Mathlib.RingTheory.Polynomial.GaussNorm
 public import LeanPool.GeneralizedRiemannHypothesis.Lib.General.NumberTheory.Valuation
 
 -- Adapted for Lean Pool from lsernau/grh-lean, compact edition (72fead1).
+-- Modified for Ordinary Chowla to prove positivity of the Gauss norm product directly.
 
 /-! Roots of unity keeping polynomial valuations low, in any degree. One polynomial in the values of
 a twist on tame inertia bounds the twisted Selmer length at all points and is sharp at a chosen one,
@@ -85,7 +86,8 @@ lemma exists_root_of_unity_eval_large [Finite κ] (y : κ → ℝ) {r} (hy :
     (by bound) · |>.trans), (exists_eq_gaussNorm ..).choose_spec.trans_le ∘ (· _)⟩
   have G k t : y k ≤ g t (F k) := (h k).rec (by grw [← U.1 le_rfl ·, ← m bot_le]; simp [ρ])
   choose Q hQ using (dvd_prod_of_mem F <| mem_univ ·)
-  have Z t : 0 < ∏ k, g t (F k) := prod_pos (by grind)
+  have Z t : 0 < ∏ k, g t (F k) :=
+    prod_pos (fun k _ ↦ (hy k).trans_le (G k t))
   grw [sum_mul, ← sum_le_sum fun j _ ↦ ?_, sum_range_sub' fun j ↦ a * (∏ k, g j (F k)).log, ← G,
     U.2 (by bound)]
   on_goal 5 =>

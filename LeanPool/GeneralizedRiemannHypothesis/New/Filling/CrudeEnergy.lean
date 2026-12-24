@@ -8,6 +8,7 @@ module
 public import LeanPool.GeneralizedRiemannHypothesis.New.Filling.BlockBound
 
 -- Adapted for Lean Pool from lsernau/grh-lean, compact edition (72fead1).
+-- Modified for Ordinary Chowla to separate the orbit sum from the adelic data.
 
 /-! Incoherent and degenerate pairs are negligible. The second moment of the Poincaré series expands
 over pairs of rational elements congruent mod g, and discriminant gains, lattice counts and a
@@ -105,6 +106,41 @@ private lemma Filling.integral_bessel_cutoff_eq_zero
     continuousKernel normOne nontrivial
     (mul_inv_eq_of_eq_mul coincide ▸ besselKernel_besselU_mul hu hv γ)
 
+/-- An orbit representative and two normalized cutoff functions give total weight one. -/
+private lemma orbitWeight_sum {G Y : Type*} [Group G] [Group Y]
+    (H K : Subgroup G) (r : G →* Y) (β : Y → ℝ≥0∞)
+    (hβ : ∀ y, ∑' u : K, β (r u * y) = 1)
+    (φ : (G ⧸ K) → Y → ℝ≥0∞)
+    (w : ∀ (x : G ⧸ K) (y : Y), ∑' u : stabilizer H x, φ x (r u * y) = 1)
+    (a : (G ⧸ K) → H)
+    (e : ∀ x, a x • x = (Quotient.mk (orbitRel H (G ⧸ K)) x).out)
+    (γ : G) (y : Y) :
+    ∑' u : H × K, ((fun g : G ↦
+      (β (r g)⁻¹ * indicator {x | x = a x • x} 1 g) • φ g)
+        (u.1 * γ * u.2⁻¹)) (r u.1 * y) = 1 := by
+  simp only [InvMemClass.coe_inv, map_mul, map_inv, _root_.mul_inv_rev, inv_inv, inv_mem_iff,
+    SetLike.coe_mem, QuotientGroup.mk_mul_of_mem, Pi.smul_apply, smul_eq_mul, tsum_prod',
+    ENNReal.tsum_mul_right, hβ, one_mul]
+  erw [← (Equiv.mulRight (a γ)).tsum_eq, ← w (a γ • γ) (r (a γ) * y),
+    tsum_subtype _ fun u : H ↦ φ _ (r u * _)]
+  apply tsum_congr
+  intro u
+  let x : G ⧸ K := γ
+  let v := a x • x
+  have translate : ((↑((Equiv.mulRight (a x)) u) * γ : G) :
+      G ⧸ K) = u • v := by
+    rw [← mul_smul]
+    rfl
+  rw [translate]
+  have multiply :
+      r (↑((Equiv.mulRight (a x)) u)) * y =
+        r u * (r (a x) * y) := by
+    change r (↑(u * a x)) * y = _
+    rw [Subgroup.coe_mul, map_mul, mul_assoc]
+  rw [multiply]
+  exact orbitRepresentative_indicator a e (fun z ↦ φ z (r u * (r (a x) * y)))
+    x u
+
 /-- Under the standing hypotheses, if T is stable under the rational points of 𝐔 on both sides
 and no γ in T satisfies `Filling.CharsAgree` (agreement of the finite characters on 𝐔 ∩ γ𝐔γ⁻¹),
 then the sum of amplitudes of T over every (c, s, c') vanishes. -/
@@ -120,28 +156,8 @@ lemma Filling.amplitudeSum_eq_zero_of_not_charsAgree [StablyUnram E]
     (fun γ _ y ↦ ?_) (fun γ ↦ measurable_const.mul (measurableCutoff γ))).1.unique
     (hasSum_zero.congr_fun fun γ ↦ (h _ γ.2.1).imp_symm fun n _ a _ b e ↦
       eq_of_inv_mul_eq_one (n.imp_symm fun z ↦ ?_))
-  · simp only [InvMemClass.coe_inv, map_mul, map_inv, _root_.mul_inv_rev, inv_inv, inv_mem_iff,
-      SetLike.coe_mem, QuotientGroup.mk_mul_of_mem, Pi.smul_apply, smul_eq_mul, tsum_prod',
-      ENNReal.tsum_mul_right, tsum_classCutoff_eq_one, one_mul]
-    erw [← (Equiv.mulRight (a γ)).tsum_eq, ← w (a γ • γ) (S.ratToInf (a γ) * y),
-      tsum_subtype _ fun u : S.classUnip c ↦ φ _ (S.ratToInf u * _)]
-    apply tsum_congr
-    intro u
-    let x : S.G E ⧸ S.classUnip c' := γ
-    let v := a x • x
-    have translate : ((↑((Equiv.mulRight (a x)) u) * γ : S.G E) :
-        S.G E ⧸ S.classUnip c') = u • v := by
-      rw [← mul_smul]
-      rfl
-    rw [translate]
-    have multiply :
-        S.ratToInf (↑((Equiv.mulRight (a x)) u)) * y =
-          S.ratToInf u * (S.ratToInf (a x) * y) := by
-      change S.ratToInf (↑(u * a x)) * y = _
-      rw [Subgroup.coe_mul, map_mul, mul_assoc]
-    rw [multiply]
-    exact orbitRepresentative_indicator a e (fun z ↦ φ z (S.ratToInf u * (S.ratToInf (a x) * y)))
-      x u
+  · exact orbitWeight_sum (S.classUnip c) (S.classUnip c') S.ratToInf (S.classCutoff c')
+      (S.tsum_classCutoff_eq_one c') φ w a e γ y
   · simp only [Pi.smul_apply, smul_eq_mul, ENNReal.toReal_mul, mul_smul, integral_smul]
     suffices integralZero :
         (∫ y, (φ γ y).toReal • S.besselKernel (σ := side) (γ : S.G E) y) = 0 by

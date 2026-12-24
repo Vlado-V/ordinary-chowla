@@ -9,6 +9,7 @@ public import LeanPool.GeneralizedRiemannHypothesis.New.Filling.FixedLines
 public import LeanPool.GeneralizedRiemannHypothesis.Lib.SiegelWeil.OneVector.OneVector
 
 -- Adapted for Lean Pool from lsernau/grh-lean, compact edition (72fead1).
+-- Modified for Ordinary Chowla to prove the kernel identities over an abstract semilocal field.
 
 /-! Part of: Phase sums are sharply dominated by local Bessel kernels (see New.Filling.Moments).
 
@@ -379,6 +380,59 @@ private lemma normalized_floor_zero_bound {E 𝔰} [Field E] [CMType E]
   · exact .inl (ENNReal.mul_ne_top (F.unipotentMass_ne_zero_and_ne_top.2)
       (F.unipotentMass_ne_zero_and_ne_top.2))
 
+/-- The sieve identities only use a standard level, its bottom bound, and the two
+frequency estimates. Proving them here keeps the product of completions and its
+instances out of the changes of variables in the top integral. -/
+private lemma sieveSystem_of_floor_estimates {A ι : Type} {𝔰 : Shape}
+    [SemilocalField A] [StarRing A] [P : IntegralPlace A] [Fintype ι]
+    {m : ℕ} {M : 𝔰.Form A} [IsHermUnit M.splitGram] {F : Level ι M (m + 1)}
+    [hF : P.IsStdLevel F] (Z : F.IntermediateGroup) (Γ : Gauge F)
+    (C : F.IsCut Z.besselVector) (hr : 0 + 10 ^ 8 * 𝔰.n ^ 4 ≤ 𝔰.k)
+    (σ : Aˣ → A) (hσ : ∀ u v : Aˣ, σ u - σ v = F.g⁻¹.1 * (u⁻¹.1 - v⁻¹.1))
+    (B : ℝ) (β : A → ℝ)
+    (bottom : ∀ p q, ‖F.floorForm 0 p q Z.besselVector 1 / Z.massRatio.toReal‖ ≤ B)
+    (Er : ∀ {j : ℕ} {p q : ℕ → Aˣ} {ξ : A} {ω : M.G → ℂ} (hj : j ≤ 𝔰.ϱ),
+      IsUnit ξ →
+      ((ω = fun x ↦ P.ψ (ξ * (M.frameGram x.1.1).diag ⟨j, by lia⟩)) ∨
+        ∃ i, j = i + 1 ∧ ω = 1 ∧ ξ = F.g⁻¹.1 * ((p i)⁻¹.1 - (q i)⁻¹.1)) →
+      ‖F.floorForm j p q Z.besselVector ω / Z.massRatio.toReal‖ ≤
+        β ξ * (finHeadWeight (𝔰.n ^ 6) j p * finHeadWeight (𝔰.n ^ 6) j q))
+    (L : OpenAddSubgroup A) (hl : IsCompact L.carrier) :
+    SieveSystem unitOrOne σ 𝔰.ϱ (fun j p q ↦ (if j ≤ 𝔰.ϱ then
+      F.floorForm j p q Z.besselVector 1 else F.topKernel L Z p q / volume.real L.carrier) /
+        Z.massRatio.toReal) P.ψ B (finHeadWeight (𝔰.n ^ 6)) β := by
+  refine ⟨by simp, fun j p q ξ a ↦ ?_, by
+    simp only [add_le_iff_nonpos_right, nonpos_iff_eq_zero, one_ne_zero, ↓reduceIte,
+      div_eq_inv_mul, ← mul_assoc]
+    exact fun a t e ↦ .smul (α := ℂ) ⟨.ext (by simp [topKernel, ← integral_conj, e]),
+      fun x ↦ by simpa [x.sum_fintype, vecMulVec_apply, mul_right_comm] using!
+      (lintegral_energy_le_topKernel Z _ L.2 (Matrix.posSemidef_vecMulVec_star_self
+      x) e).1⟩ (by positivity), by simpa [div_div] using! (continuous_topKernel ..).div_const _,
+    fun p q ↦ by simpa only [ite_eq_left (Nat.zero_le 𝔰.ϱ)] using bottom p q,
+    fun j p q a ↦ (ite_eq_left a ▸ Er a · (.inr ⟨j, rfl, rfl, hσ _ _⟩))⟩
+  split_ifs with b <;> [simp_rw [div_eq_inv_mul] at *; simp_rw [← mul_div_assoc, integral_div]]
+  · exact (Γ.integral_floorForm_succ C ⟨j, b⟩ _ ξ
+      (hF.lintegral_formMajorant_ne_top Z 0 a hr)).rec fun i s ↦
+        s.symm ▸ ⟨i, (by simp [·, Pi.one_def]), (Er a · (.inl rfl))⟩
+  as_aux_lemma =>
+    -- the top floor is the integral of the top kernel, up to the mean of ψ over L
+    obtain ⟨rfl, ⟨i, e⟩, o⟩ := a.eq_of_not_lt' b, hF.floorForm_top_eq_integral Z p q ξ,
+      L.2.measurableSet
+    have ⟨I, s⟩ := integral_skew_product (volume.map_sub_left_eq_self <|
+      M.frameGram ·⁻¹.1 𝔰.top 𝔰.top) (i.mul_prod (((by fun_prop : ContinuousOn
+      (P.ψ <| -ξ * ·) L).integrableOn_compact hl).integrable_indicator o)) (by fun_prop [frameGram])
+    refine (fun k ↦ ⟨((I.congr k).div_const _).div_const _, .symm ⟨fun u ↦ ?_, ?_⟩⟩)
+      (P.ae_isUnit.mono fun | _, ⟨t, rfl⟩ => ?_)
+    any_goals simp_rw [← integral_congr_ae k, s, integral_const_mul, integral_mul_const, ← e]
+    on_goal 1 =>
+      grw [div_right_comm, mul_div_right_comm, norm_div, norm_mul, norm_integral_le_integral_norm,
+        Er a u (by left; rfl)]
+    iterate 2 simp +contextual [norm_indicator_eq_indicator_norm, o, Pi.one_def, finHeadWeight,
+      Measure.real, toReal_eq_zero_iff, hl.measure_ne_top, L.2.measure_ne_zero _ ⟨0, L.zero_mem⟩]
+    erw [topKernel, ← integral_indicator (o.preimage (by fun_prop [frameGram]))]
+    simp [← integral_const_mul, Set.indicator, mul_sub, mul_right_comm _ _ (P.ψ _),
+      ← P.ψ.map_add_eq_mul, correlation, Level.headDensity, prod_range, ne_of_lt]
+
 /-- Let 1/g be integral off T. Some K(g) ≤ Z ≤ K contains k_T whenever k ∈ K reduces into
 `Filling.fixingSet` Sg d, and for every compact open subgroup L the normalised forms
 `Level.floorForm`, `Level.topKernel` of Z form a `SieveSystem` with bottom bound
@@ -406,38 +460,14 @@ lemma Filling.IsFillingLevel.exists_finite_sieveSystem {E 𝔰} [Field E] [CMTyp
       ← pow_mul, ← pow_mul, ← pow_succ']
     gcongr; grw [Shape.n, ← S.ϱ_le]; omega) (N (by simp [denomIndex_ne_zero, mul_eq_top,
     div_eq_top]) (IsStdLevel.enorm_floorForm_le (ξ := k.unit) Z _ hj (by omega) n.1 H))
-  refine hF.psi_eq ▸ ⟨hm, fun L hl ↦ ⟨by simp, fun j p q ξ a ↦ ?_, by
-    simp only [add_le_iff_nonpos_right, nonpos_iff_eq_zero, one_ne_zero, ↓reduceIte,
-      div_eq_inv_mul, ← mul_assoc]
-    exact fun a t e ↦ .smul (α := ℂ) ⟨.ext (by simp [topKernel, ← integral_conj, e]),
-      fun x ↦ by simpa [x.sum_fintype, mul_right_comm] using!
-      (lintegral_energy_le_topKernel Z _ L.2 (Matrix.posSemidef_vecMulVec_star_self
-      x) e).1⟩ (by positivity), by simpa [div_div] using! (continuous_topKernel ..).div_const _,
-    fun p q ↦ (N ofReal_ne_top (by
-      rw [ite_eq_left (Nat.zero_le 𝔰.ϱ)]
-      exact normalized_floor_zero_bound hF Z Sg hk Γ C p q)).trans_eq
-        (toReal_ofReal (by positivity)), fun j p q a ↦
-    (ite_eq_left a ▸ Er a · (.inr ⟨j, rfl, rfl, hF.g_eq ▸ (mul_sub ..).symm⟩))⟩⟩
-  split_ifs with b <;> [simp_rw [div_eq_inv_mul] at *; simp_rw [← mul_div_assoc, integral_div]]
-  · exact (Γ.integral_floorForm_succ C ⟨j, b⟩ _ ξ (hF.lintegral_formMajorant_ne_top Z 0 a
-      (by omega))).rec fun i s ↦ s.symm ▸ ⟨i, (by simp [·, Pi.one_def]), (Er a · (.inl rfl))⟩
-  as_aux_lemma =>
-    -- the top floor is the integral of the top kernel, up to the mean of ψ over L
-    obtain ⟨rfl, ⟨i, e⟩, o⟩ := a.eq_of_not_lt' b, hF.1.floorForm_top_eq_integral Z p q ξ,
-      L.2.measurableSet
-    have ⟨I, s⟩ := integral_skew_product (volume.map_sub_left_eq_self <|
-      (S.latMiddle _).frameGram ·⁻¹.1 𝔰.top 𝔰.top) (i.mul_prod (((by fun_prop : ContinuousOn
-      (P.ψ <| -ξ * ·) L).integrableOn_compact hl).integrable_indicator o)) (by fun_prop [frameGram])
-    refine (fun k ↦ ⟨((I.congr k).div_const _).div_const _, .symm ⟨fun u ↦ ?_, ?_⟩⟩)
-      (P.ae_isUnit.mono fun | _, ⟨t, rfl⟩ => ?_)
-    any_goals simp_rw [← integral_congr_ae k, s, integral_const_mul, integral_mul_const, ← e]
-    on_goal 1 =>
-      grw [div_right_comm, mul_div_right_comm, norm_div, norm_mul, norm_integral_le_integral_norm,
-        Er a u (by left; rfl)]
-    iterate 2 simp +contextual [norm_indicator_eq_indicator_norm, o, Pi.one_def, finHeadWeight,
-      Measure.real, toReal_eq_zero_iff, hl.measure_ne_top, L.2.measure_ne_zero _ ⟨0, L.zero_mem⟩]
-    erw [topKernel, ← integral_indicator (o.preimage (by fun_prop [frameGram]))]
-    simp [← integral_const_mul, Set.indicator, mul_sub, mul_right_comm _ _ (P.ψ _),
-      ← P.ψ.map_add_eq_mul, correlation, Level.headDensity, prod_range, ne_of_lt]
+  rw [← hF.psi_eq]
+  refine ⟨hm, sieveSystem_of_floor_estimates Z Γ C (by omega)
+    (ratToPlaces T S.g⁻¹ * ·⁻¹.1) (fun _ _ ↦ hF.g_eq ▸ (mul_sub ..).symm)
+    _ (S.frequencyGain T) ?_ ?_⟩
+  · intro p q
+    exact (N ofReal_ne_top (normalized_floor_zero_bound hF Z Sg hk Γ C p q)).trans_eq
+      (toReal_ofReal (by positivity))
+  · intro j p q ξ ω hj k H
+    exact Er hj k H
 
 end GRH
